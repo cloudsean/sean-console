@@ -2,9 +2,9 @@
 
 User and admin UI, including dataset catalog and optimization center.
 
-- **Owner:** `@cloudsean/notebook-frontend` (team not yet provisioned; interim maintainer `@trlocne`)
+- **Owner:** `@cloudsean/notebook-frontend`
 - **Stack:** React / TypeScript / Vite
-- **Stage:** skeleton only. No behaviour is implemented in this repository yet.
+- **Status:** frozen until its gate opens. Skeleton only. No behaviour is implemented in this repository yet.
 
 ## Responsibilities
 
