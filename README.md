@@ -2,9 +2,9 @@
 
 Reusable notebook editor and cell rendering package.
 
-- **Owner:** `@cloudsean/notebook-frontend` (team not yet provisioned; interim maintainer `@trlocne`)
+- **Owner:** `@cloudsean/notebook-frontend`
 - **Stack:** React / TypeScript / CodeMirror 6
-- **Stage:** skeleton only. No behaviour is implemented in this repository yet.
+- **Status:** frozen until its gate opens. Skeleton only. No behaviour is implemented in this repository yet.
 
 ## Responsibilities
 
