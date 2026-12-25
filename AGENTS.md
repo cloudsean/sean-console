@@ -24,10 +24,16 @@ against; never redefine a shared message locally.
 
 ## Build and test
 
-No manifest exists yet, so there is no build or test command. The first
-implementation PR must add the language manifest, the commands below, and real
-tests. Until then the only valid checks are the repository-level structure check
-and the documentation link check.
+```bash
+python3 scripts/check.py
+```
+
+Required files, line endings, trailing whitespace, credential-shaped strings and
+relative documentation links. CI runs exactly this, from `.github/workflows/ci.yml`.
+
+No language manifest exists yet, so there is no build or test command. The first
+implementation phase adds the manifest, the real commands below, and the matching
+jobs to the workflow.
 
 - Build: not available yet
 - Test: not available yet

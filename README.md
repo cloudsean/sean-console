@@ -31,6 +31,8 @@ This repository implements only the scope above. It must not:
 
 `pnpm install --frozen-lockfile; pnpm lint; pnpm test; pnpm build` (commands become mandatory once corresponding tooling is configured).
 
+Repository checks (CI parity): `python3 scripts/check.py`.
+
 ## Layout
 
 ```text
