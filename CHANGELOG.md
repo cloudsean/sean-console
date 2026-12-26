@@ -29,6 +29,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the refusal of a cell after close.
 - Code splitting: CodeMirror loads only with the Notebooks page.
 
+- Notebook documents persist on the control plane: "open on cloud" creates the
+  notebook, the editor loads the stored document and saves it back debounced 400 ms,
+  with `expected_revision` so a second editor gets a visible `conflict` instead of a
+  silent overwrite. `localStorage` remains the offline copy.
+- `src/notebook/ipynb.ts` converts the document to and from the `.ipynb` (nbformat 4.5)
+  the control plane stores, with the notebook id in `metadata.sean`, and
+  `src/notebook/remote.ts` is the load/save port with `classifySave` naming the
+  saved/conflict/failed outcomes. 15 unit tests cover both.
+- The notebook header shows the stored revision and the save state (saved, saving,
+  conflict, not saved) with the failure reason on hover.
+
 ### Changed
 
 - README, AGENTS, architecture and test plan now describe implemented behaviour and

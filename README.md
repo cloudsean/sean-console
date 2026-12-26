@@ -14,7 +14,7 @@ User and admin UI for Sean Cloud: jobs, live logs, notebooks, and compute accoun
 |---|---|---|
 | Overview | `GET /v1/jobs`, `GET /v1/metrics`, log SSE | Job states, reconcile lag, live log lines, metric series |
 | Training | `GET /v1/jobs`, log SSE per job | State, GPU request, attempt, fencing epoch, generation vs observed |
-| Notebooks | `POST /v1/notebooks/{id}/sessions`, `/execute`, `/interrupt`, `/restart`, `DELETE /v1/sessions/{id}`, event SSE | A multi-cell editor with a live kernel: run one cell or all, interrupt, restart, close, with the draft autosaved in the browser |
+| Notebooks | `POST /v1/notebooks/{id}/sessions`, `/execute`, `/interrupt`, `/restart`, `DELETE /v1/sessions/{id}`, event SSE | A multi-cell editor with a live kernel: run one cell or all, interrupt, restart, close; the document is stored on the control plane as `.ipynb` with revision-checked saves and a browser copy as the offline fallback |
 | Accounts | `GET/POST /v1/admin/accounts`, `PATCH /v1/admin/accounts/{id}` | Register Modal workspaces, drain/disable/enable, allow-lists, budgets |
 
 Every read is a real endpoint: the console owns no data of its own. When a service

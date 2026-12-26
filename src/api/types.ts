@@ -145,3 +145,26 @@ export interface NotebookSession {
   ticket: string;
   idle_timeout_seconds: number;
 }
+
+/** One notebook document as the control plane stores it. */
+export interface StoredNotebook {
+  id: string;
+  tenant_id: string;
+  name: string;
+  state: "active" | "idle" | "closed";
+  revision: number;
+  owner_subject: string;
+  active_session_id?: string;
+  idle_timeout: string;
+  document_size: number;
+  document?: unknown;
+  history?: { revision: number; size_bytes: number; saved_at: string }[];
+  last_activity_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotebooksPage {
+  items: StoredNotebook[];
+  page: { has_more: boolean; next_cursor?: string };
+}
