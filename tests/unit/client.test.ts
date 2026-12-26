@@ -241,3 +241,34 @@ test("checkAllAccounts posts once for the whole cluster", async () => {
   assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts/check");
   assert.equal(calls[0]?.init?.method, "POST");
 });
+
+test("installCredential posts the token once and returns the workspace", async () => {
+  stubFetch(() =>
+    new Response(JSON.stringify({ id: "acc-1", state: "active", healthy: true, detail: "sean112345" }), {
+      status: 200,
+    }),
+  );
+  const result = await client("tok").installCredential("acc-1", "ak-new", "as-new");
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.healthy, true);
+  assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts/acc-1/credential");
+  assert.equal(calls[0]?.init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { token_id: "ak-new", token_secret: "as-new" });
+});
+
+test("beginLogin and loginState poll the same flow", async () => {
+  stubFetch((call) => {
+    const flow =
+      call.url.includes("flow_id")
+        ? { login: { flow_id: "flow-1", state: "done", workspace: "sean112345", web_url: "", code: "" } }
+        : { login: { flow_id: "flow-1", state: "pending", web_url: "https://modal.com/token-flow/flow-1", code: "ABC-123" } };
+    return new Response(JSON.stringify(flow), { status: 200 });
+  });
+  const started = await client("tok").beginLogin();
+  assert.equal(started.data?.login.state, "pending");
+  assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts/login");
+
+  const polled = await client("tok").loginState("flow-1");
+  assert.equal(polled.data?.login.state, "done");
+  assert.equal(calls[1]?.url, "http://control.test/v1/admin/accounts/login?flow_id=flow-1");
+});

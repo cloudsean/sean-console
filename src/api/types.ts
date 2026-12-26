@@ -149,6 +149,21 @@ export interface AccountsCheckList {
   accounts: AccountCheck[];
 }
 
+/**
+ * An approval in progress at the provider. The operator opens `web_url`, confirms
+ * `code`, and the account is registered when the browser answers `modal.com` — the
+ * token never passes through this page.
+ */
+export interface LoginFlow {
+  flow_id: string;
+  web_url: string;
+  code: string;
+  state: "pending" | "done" | "error" | "expired" | string;
+  account_id?: string;
+  workspace?: string;
+  detail?: string;
+}
+
 /** What an operator may set. Provider-observed states stay provider-owned. */
 export const ADMIN_STATES: AccountState[] = ["active", "standby", "draining", "disabled"];
 

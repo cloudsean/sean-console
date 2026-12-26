@@ -116,3 +116,20 @@ The page keeps it in memory, so an "answered" badge is never a stale claim.
 A verification result moves the account's state, which is the control plane's decision;
 this page renders it and never edits the provider's answer.
 
+### Adding an account: two ways in
+
+A Modal account can be added from this page in two ways, and the difference matters:
+
+- **paste a token** — the token id and secret go straight to the control plane, which
+  forwards them to the provider that proves them and keeps them. Nothing proves a token
+  twice, and neither this page nor the control plane stores one. The fields are cleared
+  after every attempt, whatever the outcome: a secret left in a form is a secret in a
+  screenshot.
+- **log in with Modal** — the provider starts Modal's own token flow and this page shows
+  the URL and the code. The operator approves in their browser, the token is created at
+  Modal and sent to the provider, and the page polls until the flow lands. No token ever
+  reaches the browser.
+
+Both end as an account with a credential the provider holds, which is why the health
+column treats them identically afterwards.
+

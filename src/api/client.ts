@@ -9,6 +9,7 @@
 import type {
   AccountCheck,
   AccountsCheckList,
+  LoginFlow,
   AccountState,
   AccountsList,
   Job,
@@ -166,6 +167,39 @@ export class Client {
     return this.request<AccountsCheckList>(this.config.controlBase, "/v1/admin/accounts/check", {
       method: "POST",
     });
+  }
+
+  /**
+   * Hand a Modal token pair to the control plane, which forwards it to the provider that
+   * proves it and keeps it. The console never stores it and the control plane never
+   * persists it: what comes back is the workspace the token belongs to.
+   */
+  installCredential(id: string, tokenId: string, tokenSecret: string): Promise<Result<AccountCheck>> {
+    return this.request<AccountCheck>(
+      this.config.controlBase,
+      `/v1/admin/accounts/${encodeURIComponent(id)}/credential`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token_id: tokenId, token_secret: tokenSecret }),
+      },
+    );
+  }
+
+  /** Start Modal's own login flow: the operator approves, nobody copies a token. */
+  beginLogin(): Promise<Result<{ login: LoginFlow }>> {
+    return this.request<{ login: LoginFlow }>(this.config.controlBase, "/v1/admin/accounts/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+  }
+
+  loginState(flowId: string): Promise<Result<{ login: LoginFlow }>> {
+    return this.request<{ login: LoginFlow }>(
+      this.config.controlBase,
+      `/v1/admin/accounts/login?flow_id=${encodeURIComponent(flowId)}`,
+    );
   }
 
   /**

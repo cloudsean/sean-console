@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Activity, Ban, CirclePlus, PowerOff, ShieldCheck, Wallet } from "lucide-react";
 import type { Client } from "../api/client";
 import { demoAccounts } from "../api/demo";
-import type { AccountCheck, AccountState, AccountsList, ProviderAccount } from "../api/types";
+import type { AccountCheck, AccountState, AccountsList, LoginFlow, ProviderAccount } from "../api/types";
 import { ADMIN_STATES, GPU_CLASSES } from "../api/types";
 import { MetricCard } from "../components/MetricCard";
 import { EmptyState, PageHeader } from "../components/Shell";
@@ -45,6 +45,15 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
   // shows a stale "ok" as if it had just been measured.
   const [health, setHealth] = useState<Record<string, { healthy: boolean; detail: string; at: number }>>({});
   const [checking, setChecking] = useState(false);
+  // Two ways in, and the difference matters: a pasted token is a secret in a browser
+  // field, while a login never shows one at all. Both end as a credential the provider
+  // holds, so neither is a "less real" account afterwards.
+  const [mode, setMode] = useState<"token" | "login">("token");
+  const [target, setTarget] = useState("");
+  const [tokenId, setTokenId] = useState("");
+  const [tokenSecret, setTokenSecret] = useState("");
+  const [installing, setInstalling] = useState(false);
+  const [login, setLogin] = useState<LoginFlow | null>(null);
 
   const refresh = useCallback(async () => {
     const result = await client.listAccounts();
@@ -100,6 +109,71 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
       items: current.items.map((item) => (item.id === account.id ? patched.data ?? item : item)),
     }));
   }
+
+  async function installToken() {
+    const account = list.items.find((item) => item.id === target) ?? list.items[0];
+    if (!account) {
+      setMessage({ kind: "bad", text: "register the account first, so the token has somewhere to go" });
+      return;
+    }
+    setInstalling(true);
+    setMessage(null);
+    const result = await client.installCredential(account.id, tokenId.trim(), tokenSecret.trim());
+    setInstalling(false);
+    // The fields are cleared whatever happened: a secret left in a form is a secret in a
+    // screenshot.
+    setTokenId("");
+    setTokenSecret("");
+    if (!result.ok || !result.data) {
+      setMessage({ kind: "bad", text: result.error ?? "the control plane could not install that token" });
+      return;
+    }
+    setHealth((current) => ({
+      ...current,
+      [account.id]: { healthy: result.data!.healthy, detail: result.data!.detail, at: Date.now() },
+    }));
+    setList((current) => ({
+      count: current.items.length,
+      items: current.items.map((item) => (item.id === account.id ? omitCheck(result.data!) : item)),
+    }));
+    setMessage(
+      result.data.healthy
+        ? { kind: "ok", text: `${account.display_name} is in the cluster as ${result.data.detail}` }
+        : { kind: "bad", text: `Modal refused the token: ${result.data.detail}` },
+    );
+  }
+
+  async function startLogin() {
+    setInstalling(true);
+    setMessage(null);
+    const started = await client.beginLogin();
+    setInstalling(false);
+    if (!started.ok || !started.data) {
+      setMessage({ kind: "bad", text: started.error ?? "the provider would not start a login" });
+      return;
+    }
+    setLogin(started.data.login);
+  }
+
+  // While a login is pending the page asks again: the approval happens in another
+  // window, so nothing here can be told when it lands.
+  useEffect(() => {
+    if (!login || login.state !== "pending") return;
+    const timer = window.setInterval(async () => {
+      const polled = await client.loginState(login.flow_id);
+      const next = polled.data?.login;
+      if (!next) return;
+      if (next.state === "pending") return;
+      setLogin(next);
+      if (next.state === "done") {
+        setMessage({ kind: "ok", text: `logged in to ${next.workspace ?? next.account_id}; the account is usable` });
+        await refresh();
+      } else {
+        setMessage({ kind: "bad", text: next.detail || `login ${next.state}` });
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [login, client, refresh]);
 
   async function check(account: ProviderAccount) {
     setPending(account.id);
@@ -264,6 +338,114 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
             </motion.p>
           ) : null}
         </AnimatePresence>
+      </section>
+
+      <section className="card">
+        <header className="card__head">
+          <span className="card__label">Add a Modal account</span>
+          <div className="row row--tight">
+            <button
+              type="button"
+              className={`btn btn--tiny${mode === "token" ? " btn--primary" : ""}`}
+              onClick={() => setMode("token")}
+            >
+              paste a token
+            </button>
+            <button
+              type="button"
+              className={`btn btn--tiny${mode === "login" ? " btn--primary" : ""}`}
+              onClick={() => setMode("login")}
+            >
+              log in with Modal
+            </button>
+          </div>
+        </header>
+
+        {mode === "token" ? (
+          <div className="form">
+            <label className="field">
+              <span className="muted small">account</span>
+              <select value={target || list.items[0]?.id || ""} onChange={(event) => setTarget(event.target.value)}>
+                {list.items.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.display_name} · {account.workspace_id}
+                  </option>
+                ))}
+              </select>
+              <span className="muted small">
+                the token is proved against Modal before anything is stored, and neither this page nor the control
+                plane keeps it
+              </span>
+            </label>
+            <label className="field">
+              <span className="muted small">token id</span>
+              <input
+                value={tokenId}
+                onChange={(event) => setTokenId(event.target.value)}
+                placeholder="ak-..."
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+            <label className="field">
+              <span className="muted small">token secret</span>
+              <input
+                value={tokenSecret}
+                onChange={(event) => setTokenSecret(event.target.value)}
+                placeholder="as-..."
+                type="password"
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+            <div className="field field--action">
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={installing || !tokenId.trim() || !tokenSecret.trim()}
+                onClick={() => void installToken()}
+              >
+                {installing ? "verifying" : "install token"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="form">
+            <div className="field">
+              <span className="muted small">Modal login</span>
+              <button type="button" className="btn btn--primary" disabled={installing} onClick={() => void startLogin()}>
+                {installing ? "starting" : "start login"}
+              </button>
+              <span className="muted small">
+                opens Modal&apos;s own approval page; the token is created there and sent to the provider, never to this
+                browser
+              </span>
+            </div>
+            {login ? (
+              <div className="field">
+                <span className="muted small">flow {login.state}</span>
+                {login.state === "pending" ? (
+                  <>
+                    <p className="small">
+                      Open{" "}
+                      <a href={login.web_url} target="_blank" rel="noreferrer noopener">
+                        {login.web_url}
+                      </a>{" "}
+                      and confirm the code <strong className="mono">{login.code}</strong>
+                    </p>
+                    <p className="muted small">this page checks again every few seconds</p>
+                  </>
+                ) : (
+                  <p className="small">
+                    {login.state === "done"
+                      ? `registered as ${login.workspace ?? login.account_id}`
+                      : login.detail || `the flow ended ${login.state}`}
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </div>
+        )}
       </section>
 
       <section className="card card--table">
