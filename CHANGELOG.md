@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The accounts page shows **health beside state** and can check it: `check` on a row asks
+  the control plane to verify that account with the provider, `check all` asks about every
+  account, and a banner names the ones currently out of the cluster. Health is not stored
+  on the account — only the provider can answer it, and a stale "ok" is worse than
+  "not checked".
+- `Client.checkAccount` and `Client.checkAllAccounts`, pinned by two tests.
 - React 18 + TypeScript + Vite console with four pages: Overview, Training,
   Notebooks, Accounts.
 - Typed client for `sean-control`, `sean-observability` and `sean-notebook-gateway`,

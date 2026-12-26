@@ -135,6 +135,20 @@ export interface AccountsList {
   count: number;
 }
 
+/**
+ * An account plus the verdict of asking the provider whether its credentials still
+ * work. `healthy` is what an operator acts on; `state` alone cannot say it, because an
+ * account can be active and broken at the same time.
+ */
+export interface AccountCheck extends ProviderAccount {
+  healthy: boolean;
+  detail: string;
+}
+
+export interface AccountsCheckList {
+  accounts: AccountCheck[];
+}
+
 /** What an operator may set. Provider-observed states stay provider-owned. */
 export const ADMIN_STATES: AccountState[] = ["active", "standby", "draining", "disabled"];
 

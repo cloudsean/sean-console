@@ -7,6 +7,8 @@
  */
 
 import type {
+  AccountCheck,
+  AccountsCheckList,
   AccountState,
   AccountsList,
   Job,
@@ -145,6 +147,24 @@ export class Client {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
+    });
+  }
+
+  /**
+   * Ask the provider whether this account still works. A dead one is taken out of the
+   * cluster by the control plane, so this is the button that removes a broken machine.
+   */
+  checkAccount(id: string): Promise<Result<AccountCheck>> {
+    return this.request<AccountCheck>(
+      this.config.controlBase,
+      `/v1/admin/accounts/${encodeURIComponent(id)}/check`,
+      { method: "POST" },
+    );
+  }
+
+  checkAllAccounts(): Promise<Result<AccountsCheckList>> {
+    return this.request<AccountsCheckList>(this.config.controlBase, "/v1/admin/accounts/check", {
+      method: "POST",
     });
   }
 
