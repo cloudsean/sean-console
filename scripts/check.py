@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -99,6 +100,17 @@ def main() -> int:
         print("FAIL " + failure)
     if not scanned:
         failures.append("no files scanned")
+
+    # The design system is a build gate, not advice: a rule that hardcodes a colour
+    # opts out of docs/design.md silently, so it fails here rather than in review.
+    design = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_design.py")],
+        capture_output=True,
+        text=True,
+    )
+    checks += 1
+    if design.returncode != 0:
+        failures.extend(line[len("FAIL ") :] for line in design.stderr.splitlines() if line.startswith("FAIL "))
 
     print(json.dumps({"files": scanned, "checks": checks, "failures": len(failures)}))
     return 1 if failures else 0

@@ -133,3 +133,21 @@ A Modal account can be added from this page in two ways, and the difference matt
 Both end as an account with a credential the provider holds, which is why the health
 column treats them identically afterwards.
 
+## Design system
+
+The console follows `docs/design.md`: its colours, typography, spacing, radii and
+component anatomy. `skills/design-system/SKILL.md` says how to apply it, and the tokens
+live in one block at the top of `src/styles.css` — nothing outside that block may name a
+colour, a radius or a font.
+
+`scripts/check_design.py` enforces it and runs as part of `scripts/check.py`:
+
+```
+$ python3 scripts/check_design.py
+{"checks": 29, "failures": 0}
+```
+
+It refuses a raw colour outside the token block, a pixel radius, a font stack that is not
+a token, a missing hover/focus-visible/disabled state on the interactive primitives, and
+a token from the spec that the stylesheet does not define. A design system nobody can
+enforce is a document, not a system.
