@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { createClient } from "./api/client";
 import { Shell, type PageId } from "./components/Shell";
 import { Accounts } from "./pages/Accounts";
 import { Jobs } from "./pages/Jobs";
-import { Notebooks } from "./pages/Notebooks";
+
+// The editor pulls in CodeMirror, which is most of the bundle; loading it only when the
+// Notebooks page opens keeps the first paint small.
+const Notebooks = lazy(() => import("./pages/Notebooks"));
 import { Overview } from "./pages/Overview";
 
 const PAGES: PageId[] = ["overview", "jobs", "notebooks", "accounts"];
@@ -46,7 +49,11 @@ export function App() {
         >
           {page === "overview" ? <Overview client={client} onDemo={onDemo} /> : null}
           {page === "jobs" ? <Jobs client={client} onDemo={onDemo} /> : null}
-          {page === "notebooks" ? <Notebooks client={client} /> : null}
+          {page === "notebooks" ? (
+            <Suspense fallback={<p className="muted">loading the editor…</p>}>
+              <Notebooks client={client} />
+            </Suspense>
+          ) : null}
           {page === "accounts" ? <Accounts client={client} onDemo={onDemo} /> : null}
         </motion.div>
       </AnimatePresence>

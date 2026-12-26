@@ -146,6 +146,21 @@ export class Client {
     });
   }
 
+  async restartSession(sessionId: string, ticket: string): Promise<Result<{ session_id: string; status: string }>> {
+    return this.request<{ session_id: string; status: string }>(this.config.notebookBase, `/v1/sessions/${sessionId}/restart`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ticket}` },
+      body: "{}",
+    });
+  }
+
+  async closeSession(sessionId: string, ticket: string): Promise<Result<void>> {
+    return this.request<void>(this.config.notebookBase, `/v1/sessions/${sessionId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${ticket}` },
+    });
+  }
+
   sessionEventsPath(sessionId: string): string {
     return `${this.config.notebookBase}/v1/sessions/${sessionId}/events`;
   }

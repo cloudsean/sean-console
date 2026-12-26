@@ -211,6 +211,32 @@ anonymous=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$CONSOLE/notebook/v
   -H 'Content-Type: application/json' -d '{"source":"print(1)"}')
 check "$([ "$anonymous" = "401" ] || [ "$anonymous" = "403" ] && echo 1 || echo 0)" "a cell without a ticket is refused ($anonymous)" "$anonymous"
 
+echo "== cells share one kernel namespace, and a restart really clears it"
+curl -fsS -o /dev/null -X POST "$CONSOLE/notebook/v1/sessions/$session/execute" "${tenant_header[@]}" \
+  -H "Authorization: Bearer $ticket" -H 'Content-Type: application/json' \
+  -d '{"source":"x = 21"}'
+shared=$(curl -fsS -X POST "$CONSOLE/notebook/v1/sessions/$session/execute" "${tenant_header[@]}" \
+  -H "Authorization: Bearer $ticket" -H 'Content-Type: application/json' \
+  -d '{"source":"print(x * 2)"}')
+check "$(jq -e '[.outputs[] | select(.text? == "42\n")] | length >= 1' <<<"$shared" >/dev/null && echo 1 || echo 0)" "a second cell sees the first cell's variable" "$shared"
+
+restarted=$(curl -fsS -X POST "$CONSOLE/notebook/v1/sessions/$session/restart" "${tenant_header[@]}" \
+  -H "Authorization: Bearer $ticket" -H 'Content-Type: application/json' -d '{}')
+check "$(jq -e '.status == "restarted"' <<<"$restarted" >/dev/null && echo 1 || echo 0)" "POST restart answers restarted" "$restarted"
+
+after_restart=$(curl -fsS -X POST "$CONSOLE/notebook/v1/sessions/$session/execute" "${tenant_header[@]}" \
+  -H "Authorization: Bearer $ticket" -H 'Content-Type: application/json' \
+  -d '{"source":"print(x)"}')
+check "$(jq -e '.status == "error"' <<<"$after_restart" >/dev/null && echo 1 || echo 0)" "the restart cleared the namespace (x is gone)" "$after_restart"
+
+closed=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "$CONSOLE/notebook/v1/sessions/$session" \
+  "${tenant_header[@]}" -H "Authorization: Bearer $ticket")
+check "$([ "$closed" = "204" ] || [ "$closed" = "200" ] && echo 1 || echo 0)" "DELETE closes the session ($closed)" "$closed"
+
+gone=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$CONSOLE/notebook/v1/sessions/$session/execute" "${tenant_header[@]}" \
+  -H "Authorization: Bearer $ticket" -H 'Content-Type: application/json' -d '{"source":"print(1)"}')
+check "$([ "$gone" = "404" ] || [ "$gone" = "401" ] || [ "$gone" = "403" ] && echo 1 || echo 0)" "a closed session refuses more cells ($gone)" "$gone"
+
 echo
 echo "e2e: ${checks} checks, ${failures} failures"
 [ "$failures" -eq 0 ]

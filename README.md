@@ -3,8 +3,8 @@
 User and admin UI for Sean Cloud: jobs, live logs, notebooks, and compute accounts.
 
 - **Owner:** `@cloudsean/notebook-frontend`
-- **Stack:** React 18 / TypeScript / Vite, `motion` for animation, `lucide-react` for
-  icons, `recharts` for charts
+- **Stack:** React 18 / TypeScript / Vite, CodeMirror 6 for the notebook editor,
+  `motion` for animation, `lucide-react` for icons, `recharts` for charts
 - **Status:** working console against the real control plane, telemetry gateway and
   notebook gateway. No mock service is compiled into the bundle.
 
@@ -14,7 +14,7 @@ User and admin UI for Sean Cloud: jobs, live logs, notebooks, and compute accoun
 |---|---|---|
 | Overview | `GET /v1/jobs`, `GET /v1/metrics`, log SSE | Job states, reconcile lag, live log lines, metric series |
 | Training | `GET /v1/jobs`, log SSE per job | State, GPU request, attempt, fencing epoch, generation vs observed |
-| Notebooks | `POST /v1/notebooks/{id}/sessions`, `/execute`, `/interrupt`, event SSE | One live kernel session, cell output, interrupt |
+| Notebooks | `POST /v1/notebooks/{id}/sessions`, `/execute`, `/interrupt`, `/restart`, `DELETE /v1/sessions/{id}`, event SSE | A multi-cell editor with a live kernel: run one cell or all, interrupt, restart, close, with the draft autosaved in the browser |
 | Accounts | `GET/POST /v1/admin/accounts`, `PATCH /v1/admin/accounts/{id}` | Register Modal workspaces, drain/disable/enable, allow-lists, budgets |
 
 Every read is a real endpoint: the console owns no data of its own. When a service
@@ -50,7 +50,7 @@ Build-time configuration (Vite inlines these, so they are per-build):
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # node --test, unit tests for the client, the stream parsers, formatting
+npm test            # node --test: client, stream parsers, formatting, notebook document
 npm run build       # typecheck + vite build
 ./scripts/smoke.sh  # serves dist/ and checks the shell, bundle and stylesheet
 python3 scripts/check.py
@@ -60,7 +60,9 @@ python3 scripts/check.py
 telemetry gateway, the real notebook gateway and a real Python kernel, then drives
 every console path through its own dev-server proxy: account registration, drain,
 job submit, idempotent replay, reconciler progress, log ingest and replay, metric
-ingest, session create, cell execution and the refusal of a cell without a ticket.
+ingest, session create, cell execution, a variable surviving from one cell to the
+next, a restart clearing it, and the refusal of a cell without a ticket or after the
+session was closed.
 It needs the sibling checkouts and exits `0` with `SKIP` when they are absent.
 
 ## Boundaries
@@ -87,6 +89,7 @@ sean-console/
 │   ├── api/                typed client, wire types, seeded fallback data
 │   ├── components/         shell, metric cards, status pills, event list
 │   ├── lib/                formatting, SSE reader with reconnect cursor
+│   ├── notebook/           document model (pure) and the session hook
 │   ├── pages/              overview, training, notebooks, accounts
 │   ├── App.tsx             hash router and page transitions
 │   └── styles.css          dark design tokens

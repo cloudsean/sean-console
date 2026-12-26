@@ -44,17 +44,39 @@ document, so the GPU request lives at `spec.spec.resources.gpu`. Flattening it h
 would work until the day the control plane adds a field, so the types mirror the
 service and `scripts/e2e_console.sh` asserts the nesting against a live response.
 
+**The notebook draft is local, the kernel is remote.** `src/notebook/model.ts` is a
+pure reducer over an immutable document: insert, move, delete, fold a stream event in,
+record the POST result. The draft is autosaved to `localStorage` (debounced 400 ms) and
+never sent anywhere; the kernel session is created on the first run and its ticket is
+never persisted, because a ticket that outlives the tab is a token lying around in
+storage. `tests/unit/notebook.test.ts` covers the reducer without a browser or a kernel.
+
+**The stream is authoritative while a cell runs, the POST repairs it.** Partial output
+arrives over SSE before the `POST /execute` returns. The reducer therefore appends stream
+output and lets `execution_finished` close the cell; `finishRun` only repairs the case
+where the stream dropped (a cell still marked running, or a cell with no output at all),
+so the normal path never duplicates a line. `finishRun does not duplicate output the
+stream already delivered` is the test that keeps that honest.
+
+**Cell output is rendered as text.** A kernel can return anything, including HTML the
+user's code printed; the console shows text nodes and never `dangerouslySetInnerHTML`,
+so an output cannot reach the console's origin or its build-time token. Rich rendering
+would need an `<iframe sandbox>` and is deliberately not the default.
+
 **Motion is used for state change, not decoration.** `motion` drives the metric
 counters, the animated active-nav marker (`layoutId`), row entrance and the log list's
 `AnimatePresence`, so an arriving log line and a changing state are visibly different
 from a re-render. Charts are `recharts`; icons are `lucide-react`; nothing else is
-imported, and every page renders without a chart if the data is absent.
+imported, and every page renders without a chart if the data is absent. The editor chunk
+is lazy-loaded and split by `manualChunks`, so CodeMirror costs nothing until the
+Notebooks page opens.
 
 ## What is deliberately absent
 
-- **No notebook editor yet.** The Notebooks page runs one cell against one session and
-  streams its output. CodeMirror, cell history, and autosave are the next slice; the
-  current page proves the execution path instead of pretending to be an editor.
+- **No cell-level history or undo beyond CodeMirror's own.** The draft autosaves; there
+  is no revision list yet, and no collaboration.
+- **No `.ipynb` import or export.** The document is a plain cell list; converting to and
+  from the Jupyter format belongs with the training hand-off, not with the editor.
 - **No client-side metric history.** `/v1/metrics` returns the last value per series;
   the sparkline-style history the design sketches would need a range query the
   telemetry gateway does not expose.

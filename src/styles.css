@@ -614,3 +614,142 @@ textarea:focus {
     padding: 16px 14px 40px;
   }
 }
+
+/* Notebook ----------------------------------------------------------------- */
+
+.notebook__bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notebook__name {
+  flex: 0 1 220px;
+}
+
+.cells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--panel) 0%, #080e19 100%);
+}
+
+.cell--running {
+  border-left-color: var(--info);
+}
+
+.cell--ok {
+  border-left-color: var(--ok);
+}
+
+.cell--error {
+  border-left-color: var(--bad);
+}
+
+.cell__gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.cell__count {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.cell__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cell__editor {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cell__editor .cm-editor {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  min-height: 72px;
+  background: #0a1120;
+}
+
+.cell__editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.cell__editor .cm-content {
+  padding: 8px 0;
+}
+
+.cell__editor .cm-gutters {
+  background: #0a1120;
+  border-right: 1px solid var(--line);
+}
+
+.cell__output {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #070b14;
+  max-height: 380px;
+  overflow: auto;
+}
+
+.cell__text {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #cbd5e1;
+}
+
+.cell__text--warn {
+  color: var(--warn);
+}
+
+.cell__text--error {
+  color: var(--bad);
+}
+
+.cell__idle {
+  padding: 4px 2px;
+}
+
+.cell__alert {
+  margin-top: 4px;
+}
+
+.cell__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn--icon {
+  padding: 4px 6px;
+}

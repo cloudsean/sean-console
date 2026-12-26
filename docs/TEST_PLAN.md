@@ -17,6 +17,11 @@
   throwing `fetch` returned as a value, metrics and the notebook ticket/owner headers.
 - `sse.test.ts` — frame parsing, multi-line `data:`, heartbeats and comments ignored,
   broken JSON ignored, both event shapes, defaults for a missing level or kind.
+- `notebook.test.ts` — the document reducer: insert/move/delete, the last cell cannot be
+  deleted, stream events land only in the running cell, `execution_finished` closes it,
+  a failed or interrupted run is not a success, a restart clears counts but keeps output,
+  `finishRun` repairs a dropped stream and never duplicates a delivered one, and drafts
+  round-trip through storage while corrupt or foreign-version drafts load empty.
 - `format.test.ts` — money compaction, hour/minutes buckets, percent clamping, relative
   time buckets, invalid timestamps.
 
@@ -39,6 +44,10 @@ point at them. Assertions, all made through the console's own origin:
 10. A metric observation is accepted and its series is listed.
 11. A notebook session is created; a cell prints `42` through the real kernel; the
     execution streams over SSE; a cell without a ticket is refused.
+12. A variable set in one cell is visible in the next.
+13. `POST /restart` answers `restarted` and the variable is gone afterwards.
+14. `DELETE /v1/sessions/{id}` closes the session.
+15. A closed session refuses further cells (404).
 
 ## Rules
 
