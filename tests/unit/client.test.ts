@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { Client } from "../../src/api/client.ts";
+import { Client, newIdempotencyKey } from "../../src/api/client.ts";
 
 interface Call {
   url: string;
@@ -170,4 +170,51 @@ test("notebook session creation carries the owner and execute carries the ticket
   const executedHeaders = calls[1]?.init?.headers as Record<string, string>;
   assert.equal(executedHeaders.Authorization, "Bearer t1");
   assert.equal(calls[1]?.url, "http://gateway.test/v1/sessions/s1/execute");
+});
+
+test("trainNotebook sends the link to the training endpoint with an idempotency key", async () => {
+  stubFetch(() => new Response(JSON.stringify({
+    operation_id: "op-1",
+    job: { id: "job-1", name: "research", state: "submitted" },
+  }), { status: 202 }));
+  const result = await client("tok").trainNotebook("nb-1", { name: "research", gpuCount: 1, minVRAM: "24Gi", maxCost: 20 });
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.job.id, "job-1");
+  assert.equal(calls[0]?.url, "http://control.test/v1/notebooks/nb-1/training");
+  assert.equal(calls[0]?.init?.method, "POST");
+  const headers = calls[0]?.init?.headers as Record<string, string>;
+  assert.match(headers["Idempotency-Key"] ?? "", /^console-/);
+  const body = JSON.parse(String(calls[0]?.init?.body));
+  assert.equal(body.metadata.name, "research");
+  assert.deepEqual(body.spec.resources.gpu, { count: 1, min_vram: "24Gi" });
+  assert.deepEqual(body.spec.budget, { max_cost: 20 });
+});
+
+test("trainNotebook sends only what the user chose", async () => {
+  stubFetch(() => new Response(JSON.stringify({ job: { id: "job-2", state: "submitted" } }), { status: 202 }));
+  await client().trainNotebook("nb-1");
+  const body = JSON.parse(String(calls[0]?.init?.body));
+  assert.deepEqual(body.spec, {});
+});
+
+test("trainNotebook reuses a caller-supplied key so a retry is one job", async () => {
+  stubFetch(() => new Response(JSON.stringify({ job: { id: "job-3", state: "submitted" }, idempotent: true }), { status: 202 }));
+  const result = await client().trainNotebook("nb-1", { idempotencyKey: "fixed-key-123" });
+  const headers = calls[0]?.init?.headers as Record<string, string>;
+  assert.equal(headers["Idempotency-Key"], "fixed-key-123");
+  assert.equal(result.data?.idempotent, true);
+});
+
+test("trainNotebook reports a refusal as a value, not a throw", async () => {
+  stubFetch(() => new Response("{\"error\":{\"code\":\"INVALID_ARGUMENT\"}}", { status: 400 }));
+  const result = await client().trainNotebook("nb-1");
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 400);
+  assert.match(result.error ?? "", /INVALID_ARGUMENT/);
+});
+
+test("an idempotency key fits what the control plane accepts", () => {
+  const key = newIdempotencyKey();
+  assert.equal(key.length >= 8 && key.length <= 128, true);
+  assert.notEqual(key, newIdempotencyKey());
 });

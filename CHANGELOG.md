@@ -40,7 +40,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The notebook header shows the stored revision and the save state (saved, saving,
   conflict, not saved) with the failure reason on hover.
 
+- A **train** button on the Notebooks page: it submits the stored document as a training
+  job through `POST /v1/notebooks/{id}/training`, reports the job id and whether an
+  existing job was reused, and is disabled until the notebook is open on the control plane
+  (the job pins the revision the server holds). The client generates the idempotency key
+  (`newIdempotencyKey`), so a double click is one job.
+- `scripts/e2e_console.sh` gained six checks for that flow, including the double-click
+  replay and that the created job's entrypoint and pinned revision are what the console
+  saved — 34 checks in total.
+
 ### Changed
 
+- `scripts/e2e_console.sh` refuses to run when another process already holds its console
+  port: the wait for the shell used to succeed against a stale server, and the run then
+  tested a build that was not this checkout.
 - README, AGENTS, architecture and test plan now describe implemented behaviour and
   the exact commands, replacing the skeleton text.

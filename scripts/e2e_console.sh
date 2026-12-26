@@ -116,6 +116,13 @@ VITE_SEAN_TENANT="$TENANT" VITE_SEAN_OWNER="$OWNER" \
 npx vite --port "$CONSOLE_PORT" --strictPort >"$work/console.log" 2>&1 &
 pids+=($!)
 wait_for "$CONSOLE/" || { echo "console dev server did not start"; cat "$work/console.log"; exit 1; }
+# A stale server on this port answers the wait above and then tests somebody else's
+# build, which is how a run can pass against code that is not in this checkout.
+if grep -qi "already in use" "$work/console.log"; then
+  echo "port ${CONSOLE_PORT} is in use by another process; stop it or set CONSOLE_PORT" >&2
+  cat "$work/console.log" >&2
+  exit 1
+fi
 
 tenant_header=(-H "X-Sean-Tenant: $TENANT")
 
@@ -170,6 +177,32 @@ check "$([ "$state" != "submitted" ] && echo 1 || echo 0)" "the reconciler moved
 listed_jobs=$(curl -fsS "${tenant_header[@]}" "$CONSOLE/api/v1/jobs")
 check "$(jq -e --arg id "$job_id" 'any(.items[]; .id == $id)' <<<"$listed_jobs" >/dev/null && echo 1 || echo 0)" "the job is listed with its spec" "$listed_jobs"
 check "$(jq -e --arg id "$job_id" 'all(.items[] | select(.id == $id); .spec.spec.resources.gpu.type == "A100-80GB")' <<<"$listed_jobs" >/dev/null && echo 1 || echo 0)" "the job keeps the GPU it asked for" "$listed_jobs"
+
+echo "== a notebook becomes a training job from the console"
+created_notebook=$(curl -fsS -X POST "$CONSOLE/api/v1/notebooks" "${tenant_header[@]}" \
+  -H 'Content-Type: application/json' \
+  -d '{"apiVersion":"sean.cloud/v1","kind":"Notebook","metadata":{"name":"experiment"},"spec":{"session":{"idle_timeout":"15m"}}}')
+notebook_id=$(jq -r .id <<<"$created_notebook")
+check "$([ -n "$notebook_id" ] && [ "$notebook_id" != null ] && echo 1 || echo 0)" "POST /api/v1/notebooks creates the notebook" "$created_notebook"
+
+saved_document=$(curl -fsS -X PATCH "$CONSOLE/api/v1/notebooks/$notebook_id" "${tenant_header[@]}" \
+  -H 'Content-Type: application/json' \
+  -d '{"document":{"nbformat":4,"nbformat_minor":5,"cells":[{"cell_type":"code","source":["print(1)"]}]},"expected_revision":0}')
+check "$(jq -e '.revision == 1' <<<"$saved_document" >/dev/null && echo 1 || echo 0)" "the note the console saves is stored" "$saved_document"
+
+trained=$(curl -fsS -X POST "$CONSOLE/api/v1/notebooks/$notebook_id/training" "${tenant_header[@]}" \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: e2e-console-train-1' \
+  -d '{"metadata":{"name":"experiment"},"spec":{"resources":{"gpu":{"count":1}}}}')
+trained_job=$(jq -r .job.id <<<"$trained")
+check "$([ -n "$trained_job" ] && [ "$trained_job" != null ] && echo 1 || echo 0)" "the train button's request creates a job" "$trained"
+
+replayed=$(curl -fsS -X POST "$CONSOLE/api/v1/notebooks/$notebook_id/training" "${tenant_header[@]}" \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: e2e-console-train-1' -d '{}')
+check "$(jq -e --arg id "$trained_job" '.idempotent == true and .job.id == $id' <<<"$replayed" >/dev/null && echo 1 || echo 0)" "a double click reuses the job" "$replayed"
+
+trained_spec=$(curl -fsS "${tenant_header[@]}" "$CONSOLE/api/v1/jobs/$trained_job")
+check "$(jq -e '.spec.spec.entrypoint.command[2] == "sean_runtime.notebook"' <<<"$trained_spec" >/dev/null && echo 1 || echo 0)" "the job runs the notebook with the training runtime" "$trained_spec"
+check "$(jq -e --arg id "$notebook_id" '.spec.spec.notebook.id == $id and .spec.spec.notebook.revision == 1' <<<"$trained_spec" >/dev/null && echo 1 || echo 0)" "the job pins the revision the console saved" "$trained_spec"
 
 echo "== the telemetry gateway feeds the console's log view"
 ingest=$(curl -fsS -X POST "$CONSOLE/telemetry/internal/v1/telemetry" "${tenant_header[@]}" \

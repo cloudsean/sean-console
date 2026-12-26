@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowDown, ArrowUp, Bug, CirclePlus, Eraser, FolderOpen, Play, PlayCircle, Power, RotateCcw, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bug, CirclePlus, Eraser, FolderOpen, Play, PlayCircle, Power, RotateCcw, Rocket, Square, Trash2 } from "lucide-react";
 import type { Client } from "../api/client";
 import type { StoredNotebook } from "../api/types";
 import { remoteNotebook } from "../notebook/remote.ts";
@@ -17,6 +17,9 @@ export default function Notebooks({ client }: { client: Client }) {
   const [stored, setStored] = useState<StoredNotebook | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [training, setTraining] = useState(false);
+  const [trained, setTrained] = useState<{ jobId: string; name: string; reused: boolean } | null>(null);
+  const [trainError, setTrainError] = useState<string | null>(null);
 
   // One identity for the whole page: the control-plane notebook when one is open,
   // otherwise a local draft keyed by name. The remote port is memoised because the
@@ -61,6 +64,22 @@ export default function Notebooks({ client }: { client: Client }) {
     setOpenError(created.error ?? "the notebook could not be created");
     setOpening(false);
   };
+  // The hand-off: the document stops being interactive and becomes a job that keeps
+  // running after the tab closes. Only a stored notebook can be trained, because the
+  // job pins the revision the control plane holds.
+  const trainOnCloud = async () => {
+    if (!stored) return;
+    setTraining(true);
+    setTrainError(null);
+    const result = await client.trainNotebook(stored.id, { name: stored.name });
+    if (result.ok && result.data) {
+      setTrained({ jobId: result.data.job.id, name: result.data.job.name, reused: Boolean(result.data.idempotent) });
+    } else {
+      setTrainError(result.error ?? "the job could not be created");
+    }
+    setTraining(false);
+  };
+
   const session = notebook.session ? `session ${notebook.session.session_id.slice(0, 8)}` : "no session";
 
   return (
@@ -95,6 +114,15 @@ export default function Notebooks({ client }: { client: Client }) {
           <button type="button" className="btn" onClick={() => void openStored()} disabled={opening}>
             <FolderOpen size={14} aria-hidden /> {opening ? "opening…" : stored ? "reopen" : "open on cloud"}
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void trainOnCloud()}
+            disabled={!stored || training}
+            title={stored ? "Submit a training job from this notebook" : "open the notebook on the cloud first"}
+          >
+            <Rocket size={14} aria-hidden /> {training ? "submitting…" : "train"}
+          </button>
           <button type="button" className="btn btn--primary" onClick={() => void notebook.runAll()} disabled={notebook.running || notebook.connecting}>
             <PlayCircle size={14} aria-hidden /> run all
           </button>
@@ -119,6 +147,17 @@ export default function Notebooks({ client }: { client: Client }) {
         {openError ? (
           <p className="alert">
             <Bug size={14} aria-hidden /> {openError}
+          </p>
+        ) : null}
+        {trainError ? (
+          <p className="alert">
+            <Bug size={14} aria-hidden /> {trainError}
+          </p>
+        ) : null}
+        {trained ? (
+          <p className="muted small" role="status">
+            {trained.reused ? "an existing job was reused" : "job submitted"}: <span className="mono">{trained.jobId}</span>{" "}
+            ({trained.name}) — follow it on the Training page.
           </p>
         ) : null}
         <p className="muted small">Shift-Enter runs the cell you are in. A session is created on the first run.</p>
