@@ -218,3 +218,26 @@ test("an idempotency key fits what the control plane accepts", () => {
   assert.equal(key.length >= 8 && key.length <= 128, true);
   assert.notEqual(key, newIdempotencyKey());
 });
+
+test("checkAccount asks the control plane to verify one account", async () => {
+  stubFetch(() =>
+    new Response(JSON.stringify({ id: "acc-1", state: "unavailable", healthy: false, detail: "refused" }), {
+      status: 200,
+    }),
+  );
+  const result = await client("tok").checkAccount("acc-1");
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.healthy, false);
+  assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts/acc-1/check");
+  assert.equal(calls[0]?.init?.method, "POST");
+  const headers = calls[0]?.init?.headers as Record<string, string>;
+  assert.equal(headers["X-Sean-Tenant"], "acme");
+});
+
+test("checkAllAccounts posts once for the whole cluster", async () => {
+  stubFetch(() => new Response(JSON.stringify({ accounts: [] }), { status: 200 }));
+  const result = await client("tok").checkAllAccounts();
+  assert.equal(result.ok, true);
+  assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts/check");
+  assert.equal(calls[0]?.init?.method, "POST");
+});

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, CirclePlus, PowerOff, ShieldCheck, Wallet } from "lucide-react";
+import { Activity, Ban, CirclePlus, PowerOff, ShieldCheck, Wallet } from "lucide-react";
 import type { Client } from "../api/client";
 import { demoAccounts } from "../api/demo";
-import type { AccountState, AccountsList, ProviderAccount } from "../api/types";
+import type { AccountCheck, AccountState, AccountsList, ProviderAccount } from "../api/types";
 import { ADMIN_STATES, GPU_CLASSES } from "../api/types";
 import { MetricCard } from "../components/MetricCard";
 import { EmptyState, PageHeader } from "../components/Shell";
@@ -21,6 +21,12 @@ const emptyForm = {
   currency: "USD",
 };
 
+/** The account part of a check result, which is what the list holds. */
+function omitCheck(checked: AccountCheck): ProviderAccount {
+  const { healthy: _healthy, detail: _detail, ...account } = checked;
+  return account;
+}
+
 function tone(state: AccountState): string {
   if (state === "active") return "pill--ok";
   if (state === "draining" || state === "standby") return "pill--warn";
@@ -34,6 +40,11 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
   const [form, setForm] = useState(emptyForm);
   const [message, setMessage] = useState<{ kind: "ok" | "bad"; text: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  // Health is not stored on the account: only the provider can answer it, and the
+  // answer is true as of the moment it was asked. Keeping it here means the page never
+  // shows a stale "ok" as if it had just been measured.
+  const [health, setHealth] = useState<Record<string, { healthy: boolean; detail: string; at: number }>>({});
+  const [checking, setChecking] = useState(false);
 
   const refresh = useCallback(async () => {
     const result = await client.listAccounts();
@@ -90,6 +101,65 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
     }));
   }
 
+  async function check(account: ProviderAccount) {
+    setPending(account.id);
+    setMessage(null);
+    const result = await client.checkAccount(account.id);
+    setPending(null);
+    if (!result.ok || !result.data) {
+      setMessage({ kind: "bad", text: result.error ?? "the control plane could not check that account" });
+      return;
+    }
+    setHealth((current) => ({
+      ...current,
+      [account.id]: { healthy: result.data!.healthy, detail: result.data!.detail, at: Date.now() },
+    }));
+    setList((current) => ({
+      count: current.items.length,
+      items: current.items.map((item) => (item.id === account.id ? omitCheck(result.data!) : item)),
+    }));
+    if (!result.data.healthy) {
+      setMessage({
+        kind: "bad",
+        text: `${account.display_name} left the cluster: ${result.data.detail || "the provider refused it"}`,
+      });
+    }
+  }
+
+  async function checkEveryAccount() {
+    setChecking(true);
+    setMessage(null);
+    const result = await client.checkAllAccounts();
+    setChecking(false);
+    if (!result.ok || !result.data) {
+      setMessage({ kind: "bad", text: result.error ?? "the control plane could not check the accounts" });
+      return;
+    }
+    const measured: Record<string, { healthy: boolean; detail: string; at: number }> = {};
+    for (const account of result.data.accounts) {
+      measured[account.id] = { healthy: account.healthy, detail: account.detail, at: Date.now() };
+    }
+    setHealth(measured);
+    const broken = result.data.accounts.filter((account) => !account.healthy);
+    setList((current) => ({
+      count: current.items.length,
+      items: current.items.map((item) => {
+        const measuredAccount = result.data!.accounts.find((entry) => entry.id === item.id);
+        return measuredAccount ? omitCheck(measuredAccount) : item;
+      }),
+    }));
+    setMessage(
+      broken.length === 0
+        ? { kind: "ok", text: `all ${result.data.accounts.length} accounts answered` }
+        : {
+            kind: "bad",
+            text: `${broken.length} of ${result.data.accounts.length} accounts left the cluster: ${broken
+              .map((account) => account.display_name)
+              .join(", ")}`,
+          },
+    );
+  }
+
   const states = new Map<AccountState, number>();
   let allocated = 0;
   for (const account of list.items) {
@@ -97,6 +167,7 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
     if (account.state === "active") allocated += account.allocated_budget_minor;
   }
   const countOf = (state: AccountState): number => states.get(state) ?? 0;
+  const outOfCluster = list.items.filter((account) => account.state === "disabled" || account.state === "unavailable");
   const refusing = countOf("draining") + countOf("disabled") + countOf("unavailable");
 
   return (
@@ -104,8 +175,29 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
       <PageHeader
         title="Compute accounts"
         subtitle="Register every Modal workspace here, then let the scheduler pick between them"
-        actions={demo ? <span className="pill pill--warn">seeded data</span> : <span className="pill pill--ok">live</span>}
+        actions={
+          <>
+            {demo ? <span className="pill pill--warn">seeded data</span> : <span className="pill pill--ok">live</span>}
+            <button
+              type="button"
+              className="btn btn--tiny"
+              disabled={demo || checking}
+              onClick={() => void checkEveryAccount()}
+              title="Ask the provider about every account; a broken one leaves the cluster"
+            >
+              <Activity size={14} aria-hidden /> {checking ? "checking" : "check all"}
+            </button>
+          </>
+        }
       />
+
+      {outOfCluster.length > 0 ? (
+        <p className="alert">
+          {outOfCluster.length} account{outOfCluster.length === 1 ? "" : "s"} out of the cluster:{" "}
+          {outOfCluster.map((account) => account.display_name).join(", ")}. The scheduler no longer places work
+          there. Check them to bring one back.
+        </p>
+      ) : null}
 
       <section className="metrics">
         <MetricCard label="Accounts" value={list.items.length} icon={ShieldCheck} hint={`${countOf("active")} active`} />
@@ -187,6 +279,7 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
               <tr>
                 <th scope="col">Account</th>
                 <th scope="col">State</th>
+                <th scope="col">Health</th>
                 <th scope="col">GPUs</th>
                 <th scope="col">Credential</th>
                 <th scope="col">Budget</th>
@@ -195,7 +288,9 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
               </tr>
             </thead>
             <tbody>
-              {list.items.map((account, index) => (
+              {list.items.map((account, index) => {
+                const measured = health[account.id];
+                return (
                 <motion.tr
                   key={account.id}
                   className="table__row"
@@ -211,6 +306,17 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
                     </p>
                   </td>
                   <td><span className={`pill ${tone(account.state)}`}>{account.state}</span></td>
+                  <td>
+                    {measured ? (
+                      <span className={`pill ${measured.healthy ? "pill--ok" : "pill--bad"}`} title={measured.detail}>
+                        {measured.healthy ? "answered" : "failing"}
+                      </span>
+                    ) : (
+                      <span className="pill pill--muted" title="not asked since this page loaded">
+                        not checked
+                      </span>
+                    )}
+                  </td>
                   <td className="mono small">{account.allowed_gpu_classes.join(", ") || "—"} · max {account.max_gpu_count}</td>
                   <td className="mono small muted">{account.credential_reference}</td>
                   <td className="mono small">{money(account.allocated_budget_minor)} {account.currency}</td>
@@ -228,10 +334,20 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
                           {state}
                         </button>
                       ))}
+                      <button
+                        type="button"
+                        className="btn btn--tiny"
+                        disabled={demo || pending === account.id}
+                        onClick={() => void check(account)}
+                        title="Ask the provider whether this account still works"
+                      >
+                        <Activity size={12} aria-hidden /> check
+                      </button>
                     </div>
                   </td>
                 </motion.tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

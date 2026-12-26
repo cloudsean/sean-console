@@ -95,3 +95,24 @@ sean-console/
 │   └── styles.css          dark design tokens
 └── tests/unit/             node:test suites
 ```
+
+## Accounts
+
+The accounts page is the operator's view of the cluster: which Modal workspaces are
+registered, which state each one is in, and **which ones are failing**.
+
+`State` is what the operator set — `active`, `standby`, `draining`, `disabled`.
+`Health` is what the provider answered when asked, and it is not stored on the account:
+only the provider can answer it, and the answer is true as of the moment it was asked.
+The page keeps it in memory, so an "answered" badge is never a stale claim.
+
+- **check** on a row asks the control plane to verify that account's credentials. A
+  failing answer takes the account out of the cluster, and the banner at the top says so.
+- **check all** asks about every account, which is what an operator wants after a token
+  was revoked somewhere.
+- A banner lists the accounts currently out of the cluster, because a machine that is
+  gone should be visible without reading every row.
+
+A verification result moves the account's state, which is the control plane's decision;
+this page renders it and never edits the provider's answer.
+
