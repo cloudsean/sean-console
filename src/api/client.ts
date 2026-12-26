@@ -28,6 +28,20 @@ export interface ClientConfig {
   token?: string;
 }
 
+export interface TrainNotebookOptions {
+  name?: string;
+  gpuCount?: number;
+  minVRAM?: string;
+  maxCost?: number;
+  idempotencyKey?: string;
+}
+
+export interface TrainNotebookResult {
+  operation_id?: string;
+  idempotent?: boolean;
+  job: Job;
+}
+
 export interface Result<T> {
   ok: boolean;
   data?: T;
@@ -45,6 +59,17 @@ const DEFAULT_CONFIG: ClientConfig = {
   owner: env.VITE_SEAN_OWNER ?? "console-user",
   token: env.VITE_SEAN_TOKEN ?? undefined,
 };
+
+/**
+ * A key the control plane accepts (8-128 characters). `randomUUID` is available in
+ * every browser this console supports; the fallback keeps a strange environment from
+ * turning a click into a 400.
+ */
+export function newIdempotencyKey(): string {
+  const random = globalThis.crypto?.randomUUID?.();
+  if (random) return `console-${random}`;
+  return `console-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 export function createClient(overrides: Partial<ClientConfig> = {}): Client {
   return new Client({ ...DEFAULT_CONFIG, ...overrides });
@@ -141,6 +166,32 @@ export class Client {
         metadata: { name },
         spec: { session: { idle_timeout: idleTimeout ?? "", autosave: true } },
       }),
+    });
+  }
+
+  /**
+   * Turns the stored document into a training job. The control plane owns the
+   * entrypoint and pins the revision, so the console sends only what the user chose.
+   * The key makes a double click one job instead of two.
+   */
+  trainNotebook(id: string, options: TrainNotebookOptions = {}): Promise<Result<TrainNotebookResult>> {
+    const spec: Record<string, unknown> = {};
+    if (options.gpuCount || options.minVRAM) {
+      spec.resources = {
+        gpu: {
+          ...(options.gpuCount ? { count: options.gpuCount } : {}),
+          ...(options.minVRAM ? { min_vram: options.minVRAM } : {}),
+        },
+      };
+    }
+    if (options.maxCost) spec.budget = { max_cost: options.maxCost };
+    return this.request<TrainNotebookResult>(this.config.controlBase, `/v1/notebooks/${encodeURIComponent(id)}/training`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": options.idempotencyKey ?? newIdempotencyKey(),
+      },
+      body: JSON.stringify({ metadata: { name: options.name ?? "" }, spec }),
     });
   }
 
