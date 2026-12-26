@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Two ways to add a Modal account from the accounts page: **paste a token**, which the
+  control plane forwards to the provider and forgets, and **log in with Modal**, which
+  shows Modal's own approval URL and code and polls until it lands. The token never
+  reaches this browser and never touches the control plane's database.
+- `Client.installCredential`, `Client.beginLogin` and `Client.loginState`, pinned by two
+  tests.
 - The accounts page shows **health beside state** and can check it: `check` on a row asks
   the control plane to verify that account with the provider, `check all` asks about every
   account, and a banner names the ones currently out of the cluster. Health is not stored
