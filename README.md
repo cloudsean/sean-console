@@ -1,97 +1,94 @@
 # sean-console
 
-User and admin UI, including dataset catalog and optimization center.
+User and admin UI for Sean Cloud: jobs, live logs, notebooks, and compute accounts.
 
 - **Owner:** `@cloudsean/notebook-frontend`
-- **Stack:** React / TypeScript / Vite
-- **Status:** frozen until its gate opens. Skeleton only. No behaviour is implemented in this repository yet.
+- **Stack:** React 18 / TypeScript / Vite, `motion` for animation, `lucide-react` for
+  icons, `recharts` for charts
+- **Status:** working console against the real control plane, telemetry gateway and
+  notebook gateway. No mock service is compiled into the bundle.
 
-## Responsibilities
+## What it does
 
-Generated API client; route permissions; SSE telemetry; notebook editor integration.
+| Page | Reads | Shows |
+|---|---|---|
+| Overview | `GET /v1/jobs`, `GET /v1/metrics`, log SSE | Job states, reconcile lag, live log lines, metric series |
+| Training | `GET /v1/jobs`, log SSE per job | State, GPU request, attempt, fencing epoch, generation vs observed |
+| Notebooks | `POST /v1/notebooks/{id}/sessions`, `/execute`, `/interrupt`, event SSE | One live kernel session, cell output, interrupt |
+| Accounts | `GET/POST /v1/admin/accounts`, `PATCH /v1/admin/accounts/{id}` | Register Modal workspaces, drain/disable/enable, allow-lists, budgets |
 
-## Boundaries
+Every read is a real endpoint: the console owns no data of its own. When a service
+does not answer, the page renders seeded data **and says so** with a `demo data`
+pill naming the source; nothing is silently invented.
 
-This repository implements only the scope above. It must not:
+## Local setup
 
-- Hold provider credentials, tokens or plaintext secrets in source, config or logs;
-- Write to tables owned by another component (single write owner per table);
-- Bypass the versioned contracts published by `sean-spec`;
-- Deploy production or merge failing checks without explicit authorization.
+```bash
+npm install
+npm run dev        # http://localhost:5173, proxying the three services
+```
 
-## Acceptance criteria
+The dev server proxies, so the browser never needs a CORS exception and the tenant
+token stays in one place:
 
-- Dataset upload/import/download.
-- Admin account drain.
-- Permissions.
-- Accessibility.
-- Large table virtualization.
+| Path | Default target | Override |
+|---|---|---|
+| `/api` | `http://127.0.0.1:8080` (sean-control) | `SEAN_CONTROL_URL` |
+| `/telemetry` | `http://127.0.0.1:8087` (sean-observability) | `SEAN_TELEMETRY_URL` |
+| `/notebook` | `http://127.0.0.1:8088` (sean-notebook-gateway) | `SEAN_NOTEBOOK_URL` |
+
+Build-time configuration (Vite inlines these, so they are per-build):
+
+| Variable | Meaning |
+|---|---|
+| `VITE_SEAN_TENANT` | Sent as `X-Sean-Tenant` on every request |
+| `VITE_SEAN_OWNER` | Sent as `X-Sean-Owner` when a notebook session is created |
+| `VITE_SEAN_TOKEN` | Sent as `Authorization: Bearer …` when set |
+| `VITE_SEAN_CONTROL_BASE` / `_TELEMETRY_BASE` / `_NOTEBOOK_BASE` | Override the path prefixes |
 
 ## Verification
 
-`pnpm install --frozen-lockfile; pnpm lint; pnpm test; pnpm build` (commands become mandatory once corresponding tooling is configured).
+```bash
+npm run typecheck   # tsc --noEmit
+npm test            # node --test, unit tests for the client, the stream parsers, formatting
+npm run build       # typecheck + vite build
+./scripts/smoke.sh  # serves dist/ and checks the shell, bundle and stylesheet
+python3 scripts/check.py
+```
 
-Repository checks (CI parity): `python3 scripts/check.py`.
+`./scripts/e2e_console.sh` starts the real control plane (in-memory store), the real
+telemetry gateway, the real notebook gateway and a real Python kernel, then drives
+every console path through its own dev-server proxy: account registration, drain,
+job submit, idempotent replay, reconciler progress, log ingest and replay, metric
+ingest, session create, cell execution and the refusal of a cell without a ticket.
+It needs the sibling checkouts and exits `0` with `SKIP` when they are absent.
+
+## Boundaries
+
+- No provider credentials, tokens or plaintext secrets in source, config or logs.
+  The account form accepts a *reference* (`env:…`, `vault://…`, `secret:…`) and the
+  control plane rejects anything else.
+- No direct writes to tables another component owns; every mutation is an API call.
+- No redefinition of a shared contract: the body shapes in `src/api/types.ts` mirror
+  the services and are pinned by `tests/unit/client.test.ts`.
 
 ## Layout
 
 ```text
 sean-console/
-├── .github/
-│   ├── CODEOWNERS
-│   ├── pull_request_template.md
-│   └── workflows/
-│       ├── ci.yml
-│       └── release.yml
-├── .gitignore
-├── AGENTS.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── README.md
-├── SECURITY.md
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── CONTRACTS.md
-│   └── TEST_PLAN.md
-├── package.json
-├── pnpm-lock.yaml
+├── deploy/
+│   ├── Dockerfile          multi-stage build, nginx runtime
+│   └── nginx.conf          SPA fallback + the three proxies
+├── scripts/
+│   ├── check.py            hygiene, credentials, documentation links
+│   ├── smoke.sh            serves dist/ and checks it is reachable
+│   └── e2e_console.sh      real services end to end
 ├── src/
-│   ├── api
-│   ├── app
-│   ├── auth
-│   ├── components
-│   ├── features/
-│   │   ├── accounts
-│   │   ├── audit
-│   │   ├── forecast
-│   │   ├── gc
-│   │   ├── optimization
-│   │   ├── placement
-│   │   └── transfers
-│   ├── hooks
-│   ├── routes/
-│   │   ├── admin
-│   │   ├── billing
-│   │   ├── datasets
-│   │   ├── jobs
-│   │   ├── models
-│   │   ├── notebooks
-│   │   ├── overview
-│   │   ├── sandboxes
-│   │   ├── settings
-│   │   └── volumes
-│   └── stores
-├── tests/
-│   └── e2e
-└── tsconfig.json
+│   ├── api/                typed client, wire types, seeded fallback data
+│   ├── components/         shell, metric cards, status pills, event list
+│   ├── lib/                formatting, SSE reader with reconnect cursor
+│   ├── pages/              overview, training, notebooks, accounts
+│   ├── App.tsx             hash router and page transitions
+│   └── styles.css          dark design tokens
+└── tests/unit/             node:test suites
 ```
-
-Directories are committed as boundaries for the phases listed in `docs/ROADMAP.md`.
-Files named in the tree above are created by the phase that implements them; they
-are intentionally absent while this is a skeleton.
-
-## Local setup
-
-Nothing to run yet: this repository has no build or test target until the first
-implementation phase lands a language manifest. When it does, the exact commands
-are recorded here and in `AGENTS.md`.

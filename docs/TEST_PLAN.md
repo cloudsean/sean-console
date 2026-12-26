@@ -1,52 +1,59 @@
 # Test plan — sean-console
 
-Stack: React / TypeScript / Vite. Nothing is implemented yet, so every case below is a target,
-not a passing test. This file states how sean-console will be proven correct and what
-it must never do in a test.
+## Levels
 
-## Test levels
-
-| Level | Runs in CI | Uses real provider | Purpose |
+| Level | Command | Uses real services | Purpose |
 |---|---|---|---|
-| Unit | yes | no | Pure logic, fakes for every adapter |
-| Contract | yes | no | Message compatibility against `sean-spec` |
-| Integration | yes, with a fake provider | no | Component wired to its collaborators |
-| End-to-end | opt-in, budget-limited | yes | Real environment, recorded output |
+| Unit | `npm test` | no | Client envelopes, headers, SSE parsing, formatting |
+| Build | `npm run build` | no | `tsc --noEmit` plus a production bundle |
+| Smoke | `./scripts/smoke.sh` | no | The built bundle is served and its assets resolve |
+| End-to-end | `./scripts/e2e_console.sh` | yes, locally | Every console path through the dev-server proxy |
+| Hygiene | `python3 scripts/check.py` | no | Files, line endings, credentials, doc links |
+
+## Unit (`tests/unit`, `node --test`)
+
+- `client.test.ts` — `{items, page}` envelope, missing tenant/token headers, absolute
+  URLs and path encoding, POST/PATCH bodies, a refused request returned as a value, a
+  throwing `fetch` returned as a value, metrics and the notebook ticket/owner headers.
+- `sse.test.ts` — frame parsing, multi-line `data:`, heartbeats and comments ignored,
+  broken JSON ignored, both event shapes, defaults for a missing level or kind.
+- `format.test.ts` — money compaction, hour/minutes buckets, percent clamping, relative
+  time buckets, invalid timestamps.
+
+## End-to-end (`scripts/e2e_console.sh`)
+
+Starts `sean-control` (in-memory store, fake provider), `sean-observability`,
+`sean-notebook-gateway` and a real Python kernel, then a Vite dev server whose proxies
+point at them. Assertions, all made through the console's own origin:
+
+1. The shell is served with a root element.
+2. `GET /api/v1/jobs` returns the `{items, page}` envelope.
+3. An account is created, keeps its GPU allow-list and `registered` state.
+4. The account appears in the list; `PATCH` moves it to `draining`.
+5. A duplicate workspace is refused with `409`.
+6. A job is created; the same `Idempotency-Key` replays the same job.
+7. The reconciler moves the job past `submitted`.
+8. The listed job keeps the GPU its document requested (`spec.spec.resources.gpu`).
+9. A telemetry event is accepted, replayed by the snapshot endpoint, and streamed over
+   SSE.
+10. A metric observation is accepted and its series is listed.
+11. A notebook session is created; a cell prints `42` through the real kernel; the
+    execution streams over SSE; a cell without a ticket is refused.
 
 ## Rules
 
-- Fakes for providers, storage and telemetry. A unit test never opens a network
-  connection.
-- Real provider or GPU runs are opt-in, tagged, budget-capped and never run on a
-  pull request from an untrusted fork.
-- No test asserts on credentials, and no fixture contains a token, even a fake
-  one that looks real.
+- No test asserts on credentials, and no fixture contains a token, even a fake one that
+  looks real.
 - A test that cannot fail is removed, not kept for coverage.
 - Timing assertions have generous bounds; assert on ordering and state, not on
   wall-clock milliseconds.
 
 ## Acceptance criteria for this component
 
-- Dataset upload/import/download.
-- Admin account drain.
-- Permissions.
-- Accessibility.
-- Large table virtualization.
-
-## What is checked today
-
-```bash
-python3 scripts/check.py
-```
-
-Required files, line endings, trailing whitespace, credential-shaped strings and
-relative documentation links. Language-level tests arrive with the first
-implementation phase and extend `.github/workflows/ci.yml`.
-
-## Exit criteria for the implementation phase
-
-- Every acceptance criterion above maps to a named test.
-- Contract tests pin the `sean-spec` version this component consumes.
-- The integration test uses a fake provider and asserts on the recorded calls.
-- Any real-environment test is documented with the command that runs it and the
-  budget it may consume.
+| Criterion | Where it is proven |
+|---|---|
+| Dataset upload/import/download | not implemented; belongs to `sean-storage` |
+| Admin account drain | `e2e_console.sh`: `PATCH state drains the account` |
+| Permissions | `e2e_console.sh`: a cell without a ticket is refused |
+| Accessibility | semantic tables, labelled inputs, `aria-current` on nav; no automated audit yet |
+| Large table virtualization | not implemented; `recharts` and tables render whole pages today |
