@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CellResult, Client } from "../api/client";
 import type { NotebookSession, SessionEvent } from "../api/types";
 import { streamSessionEvents } from "../lib/sse";
+import { classifySave, type RemoteNotebook } from "./remote.ts";
 import {
   applySessionEvent,
   beginRun,
@@ -27,7 +28,11 @@ import {
   type Storage,
 } from "./model";
 
-export type SaveState = "idle" | "saving" | "saved";
+/**
+ * `conflict` and `failed` are states the user must see: the first means somebody else
+ * saved after this editor loaded, the second means the text is only in the browser.
+ */
+export type SaveState = "idle" | "saving" | "saved" | "conflict" | "failed";
 
 export function browserStorage(): Storage | null {
   try {
@@ -44,6 +49,8 @@ export interface NotebookController {
   connecting: boolean;
   error: string | null;
   saved: SaveState;
+  /** Why the last save did not reach the server, when it did not. */
+  saveError: string | null;
   edit: (cellId: string, source: string) => void;
   add: (after: string | null) => void;
   remove: (cellId: string) => void;
@@ -57,7 +64,12 @@ export interface NotebookController {
   restart: () => Promise<void>;
 }
 
-export function useNotebook(client: Client, notebookId: string, storage: Storage | null = browserStorage()): NotebookController {
+export function useNotebook(
+  client: Client,
+  notebookId: string,
+  storage: Storage | null = browserStorage(),
+  remote: RemoteNotebook | null = null,
+): NotebookController {
   const [doc, setDoc] = useState<NotebookDocument>(() =>
     storage ? loadDocument(storage, notebookId) : loadDocument({ getItem: () => null, setItem: () => {} }, notebookId),
   );
@@ -65,21 +77,62 @@ export function useNotebook(client: Client, notebookId: string, storage: Storage
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SaveState>("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const sessionRef = useRef<NotebookSession | null>(null);
+  const revisionRef = useRef<number>(0);
+  const loadedRef = useRef<boolean>(false);
 
   useEffect(() => {
     setDoc(storage ? loadDocument(storage, notebookId) : loadDocument({ getItem: () => null, setItem: () => {} }, notebookId));
   }, [notebookId, storage]);
 
   useEffect(() => {
+    if (!remote) {
+      loadedRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    void remote.load().then((result) => {
+      if (cancelled) return;
+      revisionRef.current = result.ok ? (result.data?.revision ?? 0) : 0;
+      loadedRef.current = true;
+      const stored = result.ok ? result.data?.document : null;
+      if (stored) {
+        setDoc(stored);
+        setSaved("saved");
+      }
+      if (!result.ok) {
+        setSaveError(result.error ?? "the stored notebook could not be read");
+        setSaved("failed");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [remote]);
+
+  useEffect(() => {
     if (!storage) return;
+    if (!loadedRef.current) return;
     setSaved("saving");
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       saveDocument(storage, doc);
-      setSaved("saved");
+      if (!remote) {
+        setSaved("saved");
+        return;
+      }
+      const outcome = classifySave(await remote.save(doc, revisionRef.current));
+      if (outcome.kind === "saved") {
+        revisionRef.current = outcome.revision;
+        setSaved("saved");
+        setSaveError(null);
+        return;
+      }
+      setSaveError(outcome.message);
+      setSaved(outcome.kind === "conflict" ? "conflict" : "failed");
     }, 400);
     return () => clearTimeout(timer);
-  }, [doc, storage]);
+  }, [doc, storage, remote]);
 
   useEffect(() => {
     if (!session) return;
@@ -169,6 +222,7 @@ export function useNotebook(client: Client, notebookId: string, storage: Storage
     connecting,
     error,
     saved,
+    saveError: saveError ?? null,
     running: doc.running_cell_id !== null,
     edit: (cellId, source) => setDoc((current) => setCellSource(current, cellId, source)),
     add: (after) => setDoc((current) => insertCell(current, after)),

@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowDown, ArrowUp, Bug, CirclePlus, Eraser, Play, PlayCircle, Power, RotateCcw, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bug, CirclePlus, Eraser, FolderOpen, Play, PlayCircle, Power, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { Client } from "../api/client";
+import type { StoredNotebook } from "../api/types";
+import { remoteNotebook } from "../notebook/remote.ts";
 import { CellEditor } from "../components/CellEditor";
 import { CellOutputView } from "../components/CellOutput";
 import { EmptyState, PageHeader } from "../components/Shell";
@@ -12,22 +14,70 @@ print("kernel", platform.python_version())`;
 
 export default function Notebooks({ client }: { client: Client }) {
   const [notebookId, setNotebookId] = useState("research");
-  const [draftId, setDraftId] = useState("research");
-  const notebook = useNotebook(client, draftId);
+  const [stored, setStored] = useState<StoredNotebook | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+
+  // One identity for the whole page: the control-plane notebook when one is open,
+  // otherwise a local draft keyed by name. The remote port is memoised because the
+  // hook loads the stored document when it changes.
+  const activeId = stored?.id ?? `draft:${notebookId}`;
+  const remote = useMemo(
+    () => (stored ? remoteNotebook(client, stored.id) : null),
+    [client, stored],
+  );
+  const notebook = useNotebook(client, activeId, undefined, remote);
   const { doc } = notebook;
 
-  const saved = notebook.saved === "saving" ? "saving…" : notebook.saved === "saved" ? "saved" : "draft";
+  const saved =
+    notebook.saved === "saving" ? "saving…"
+      : notebook.saved === "saved" ? "saved"
+        : notebook.saved === "conflict" ? "conflict"
+          : notebook.saved === "failed" ? "not saved"
+            : "draft";
+
+  // A notebook is a control-plane resource: creating it gives the document a home and
+  // the kernel a stable identity. A name that is already open is not an error — the
+  // page opens the existing one instead of failing the click.
+  const openStored = async () => {
+    const name = notebookId.trim() || "research";
+    setOpening(true);
+    setOpenError(null);
+    const created = await client.createNotebook(name);
+    if (created.ok && created.data) {
+      setStored(created.data);
+      setOpening(false);
+      return;
+    }
+    if (created.status === 409) {
+      const listed = await client.listNotebooks(100);
+      const existing = listed.ok ? listed.data?.items.find((item) => item.name === name && item.state !== "closed") : undefined;
+      if (existing) {
+        setStored(existing);
+        setOpening(false);
+        return;
+      }
+    }
+    setOpenError(created.error ?? "the notebook could not be created");
+    setOpening(false);
+  };
   const session = notebook.session ? `session ${notebook.session.session_id.slice(0, 8)}` : "no session";
 
   return (
     <>
       <PageHeader
         title="Notebooks"
-        subtitle="Cells run on one live kernel; the draft is autosaved in this browser"
+        subtitle="Cells run on one live kernel; the document is saved on the control plane"
         actions={
           <>
             <span className={`pill ${notebook.session ? "pill--ok" : "pill--muted"}`}>{session}</span>
-            <span className={`pill ${notebook.saved === "saved" ? "pill--ok" : "pill--muted"}`}>{saved}</span>
+            <span
+              className={`pill ${notebook.saved === "saved" ? "pill--ok" : notebook.saved === "conflict" || notebook.saved === "failed" ? "pill--warn" : "pill--muted"}`}
+              title={notebook.saveError ?? undefined}
+            >
+              {saved}
+              {stored ? ` · r${stored.revision}` : ""}
+            </span>
           </>
         }
       />
@@ -39,10 +89,12 @@ export default function Notebooks({ client }: { client: Client }) {
             <input
               value={notebookId}
               onChange={(event) => setNotebookId(event.target.value)}
-              onBlur={() => setDraftId(notebookId.trim() || "research")}
               spellCheck={false}
             />
           </label>
+          <button type="button" className="btn" onClick={() => void openStored()} disabled={opening}>
+            <FolderOpen size={14} aria-hidden /> {opening ? "opening…" : stored ? "reopen" : "open on cloud"}
+          </button>
           <button type="button" className="btn btn--primary" onClick={() => void notebook.runAll()} disabled={notebook.running || notebook.connecting}>
             <PlayCircle size={14} aria-hidden /> run all
           </button>
@@ -62,6 +114,11 @@ export default function Notebooks({ client }: { client: Client }) {
         {notebook.error ? (
           <p className="alert">
             <Bug size={14} aria-hidden /> {notebook.error}
+          </p>
+        ) : null}
+        {openError ? (
+          <p className="alert">
+            <Bug size={14} aria-hidden /> {openError}
           </p>
         ) : null}
         <p className="muted small">Shift-Enter runs the cell you are in. A session is created on the first run.</p>

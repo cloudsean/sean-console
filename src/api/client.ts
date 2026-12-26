@@ -14,7 +14,9 @@ import type {
   LogEvent,
   MetricsSnapshot,
   NotebookSession,
+  NotebooksPage,
   ProviderAccount,
+  StoredNotebook,
 } from "./types";
 
 export interface ClientConfig {
@@ -118,6 +120,57 @@ export class Client {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
+    });
+  }
+
+  /**
+   * Notebooks are two resources: the control plane owns the document, the gateway owns
+   * the kernel. These call the former; `createNotebookSession` calls the latter.
+   */
+  listNotebooks(limit = 50): Promise<Result<NotebooksPage>> {
+    return this.request<NotebooksPage>(this.config.controlBase, `/v1/notebooks?limit=${limit}`);
+  }
+
+  createNotebook(name: string, idleTimeout?: string): Promise<Result<StoredNotebook>> {
+    return this.request<StoredNotebook>(this.config.controlBase, "/v1/notebooks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        apiVersion: "sean.cloud/v1",
+        kind: "Notebook",
+        metadata: { name },
+        spec: { session: { idle_timeout: idleTimeout ?? "", autosave: true } },
+      }),
+    });
+  }
+
+  getNotebook(id: string): Promise<Result<StoredNotebook>> {
+    return this.request<StoredNotebook>(this.config.controlBase, `/v1/notebooks/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * Saves the document. `expectedRevision` is what turns a second editor into a 409
+   * instead of a silent overwrite, so a caller that has one should always send it.
+   */
+  saveNotebook(id: string, document: unknown, expectedRevision?: number): Promise<Result<StoredNotebook>> {
+    return this.request<StoredNotebook>(this.config.controlBase, `/v1/notebooks/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ document, expected_revision: expectedRevision }),
+    });
+  }
+
+  touchNotebook(id: string, sessionId?: string): Promise<Result<StoredNotebook>> {
+    return this.request<StoredNotebook>(this.config.controlBase, `/v1/notebooks/${encodeURIComponent(id)}/touch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId ?? "" }),
+    });
+  }
+
+  closeNotebook(id: string): Promise<Result<StoredNotebook>> {
+    return this.request<StoredNotebook>(this.config.controlBase, `/v1/notebooks/${encodeURIComponent(id)}`, {
+      method: "DELETE",
     });
   }
 

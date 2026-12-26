@@ -44,12 +44,22 @@ document, so the GPU request lives at `spec.spec.resources.gpu`. Flattening it h
 would work until the day the control plane adds a field, so the types mirror the
 service and `scripts/e2e_console.sh` asserts the nesting against a live response.
 
-**The notebook draft is local, the kernel is remote.** `src/notebook/model.ts` is a
-pure reducer over an immutable document: insert, move, delete, fold a stream event in,
-record the POST result. The draft is autosaved to `localStorage` (debounced 400 ms) and
-never sent anywhere; the kernel session is created on the first run and its ticket is
-never persisted, because a ticket that outlives the tab is a token lying around in
-storage. `tests/unit/notebook.test.ts` covers the reducer without a browser or a kernel.
+**The document is a control-plane resource; the kernel is remote.**
+`src/notebook/model.ts` is a pure reducer over an immutable document: insert, move,
+delete, fold a stream event in, record the POST result. "Open on cloud" creates the
+notebook through `POST /v1/notebooks` and the page then loads its stored document and
+saves it back, debounced 400 ms, through `src/notebook/remote.ts`. `localStorage` stays as
+the offline copy under the same key, so a tab that cannot reach the control plane still
+keeps what was typed.
+
+**Saves are revision-checked, not last-writer-wins.** Every save sends the revision it
+loaded as `expected_revision`; a stale write comes back as `409` and
+`classifySave` turns that into a `conflict` state that keeps the local text and says so in
+the pill, instead of silently overwriting another editor. A failed save keeps the text
+too and retries on the next edit. The kernel session is created on the first run and its
+ticket is never persisted, because a ticket that outlives the tab is a token lying around
+in storage. `tests/unit/notebook.test.ts`, `remote.test.ts` and `ipynb.test.ts` cover the
+reducer, the port and the format without a browser or a kernel.
 
 **The stream is authoritative while a cell runs, the POST repairs it.** Partial output
 arrives over SSE before the `POST /execute` returns. The reducer therefore appends stream
@@ -73,10 +83,12 @@ Notebooks page opens.
 
 ## What is deliberately absent
 
-- **No cell-level history or undo beyond CodeMirror's own.** The draft autosaves; there
-  is no revision list yet, and no collaboration.
-- **No `.ipynb` import or export.** The document is a plain cell list; converting to and
-  from the Jupyter format belongs with the training hand-off, not with the editor.
+- **No cell-level history or undo beyond CodeMirror's own.** The document autosaves and
+  the control plane keeps one revision trail per notebook, but the editor does not show a
+  revision list yet, and there is no collaboration.
+- **No `.ipynb` file picker.** `src/notebook/ipynb.ts` converts both ways and is the
+  format the control plane stores, so a notebook downloaded from elsewhere can be pasted
+  in, but there is no upload button and no download of the stored file yet.
 - **No client-side metric history.** `/v1/metrics` returns the last value per series;
   the sparkline-style history the design sketches would need a range query the
   telemetry gateway does not expose.
