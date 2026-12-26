@@ -2,42 +2,49 @@
 
 ## Purpose
 
-User and admin UI, including dataset catalog and optimization center.
+User and admin UI for Sean Cloud: jobs, live logs, notebooks and compute accounts.
 
 ## Owned scope
 
-Generated API client; route permissions; SSE telemetry; notebook editor integration.
+The typed API client, SSE consumption, route permissions, and the components in `src/`.
+The console renders state it does not own and never writes to another component's data.
 
 ## Forbidden responsibilities
 
 - Do not implement functionality owned by another `sean-*` component.
-- Do not store, log or commit credentials, tokens or provider secrets.
+- Do not store, log or commit credentials, tokens or provider secrets. The account form
+  submits a credential *reference*; a raw token is refused by the control plane.
 - Do not change shared contracts (`sean-spec`) from this repository.
 - Do not deploy to production, rotate secrets, or merge failing checks without
   explicit authorization from the owner.
+- Do not present seeded data as real: every fallback carries a `demo data` label.
 
 ## Contracts consumed
 
-All cross-component communication goes through versioned contracts in
-`contracts/` (published by `sean-spec`). Pin the contract version you build
-against; never redefine a shared message locally.
+| Service | Endpoints |
+|---|---|
+| `sean-control` | `GET/POST /v1/jobs`, `GET/DELETE /v1/jobs/{id}`, `GET/POST /v1/admin/accounts`, `PATCH /v1/admin/accounts/{id}` |
+| `sean-observability` | `GET /v1/jobs/{id}/logs`, `GET /v1/jobs/{id}/logs/stream`, `GET /v1/metrics` |
+| `sean-notebook-gateway` | `POST /v1/notebooks/{id}/sessions`, `POST /v1/sessions/{id}/execute`, `POST /v1/sessions/{id}/interrupt`, `GET /v1/sessions/{id}/events` |
+
+The bodies are mirrored in `src/api/types.ts` and pinned by `tests/unit/client.test.ts`.
+The control plane nests the submitted document, so the GPU request is
+`job.spec.spec.resources.gpu`; do not flatten it.
 
 ## Build and test
 
 ```bash
+npm install
+npm run typecheck
+npm test
+npm run build
+./scripts/smoke.sh
 python3 scripts/check.py
 ```
 
-Required files, line endings, trailing whitespace, credential-shaped strings and
-relative documentation links. CI runs exactly this, from `.github/workflows/ci.yml`.
-
-No language manifest exists yet, so there is no build or test command. The first
-implementation phase adds the manifest, the real commands below, and the matching
-jobs to the workflow.
-
-- Build: not available yet
-- Test: not available yet
-- Lint: not available yet
+`./scripts/e2e_console.sh` runs the real services end to end; it needs the sibling
+checkouts and exits `0` with `SKIP` when they are missing. CI runs the checks in
+`.github/workflows/ci.yml`.
 
 ## Working rules
 
@@ -46,7 +53,3 @@ jobs to the workflow.
   (command output, log excerpt or test name).
 - Keep the diff inside this component's boundary.
 - Report changed files, test evidence, assumptions and blockers in every PR.
-
-## Repository-specific instruction
-
-

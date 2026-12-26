@@ -23,3 +23,23 @@ jobs:
           python-version: "3.12"
       - name: Hygiene, credentials and links
         run: python3 scripts/check.py
+
+  build:
+    name: Typecheck, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Smoke the built bundle
+        run: ./scripts/smoke.sh

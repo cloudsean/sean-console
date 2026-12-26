@@ -7,5 +7,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Repository skeleton: boundaries, ownership, contracts and acceptance criteria.
-  No runtime behaviour.
+- React 18 + TypeScript + Vite console with four pages: Overview, Training,
+  Notebooks, Accounts.
+- Typed client for `sean-control`, `sean-observability` and `sean-notebook-gateway`,
+  returning failures as values instead of throwing into render.
+- SSE reader over `fetch` with `?since=` resume, because `EventSource` cannot send the
+  tenant or authorization headers both services require.
+- Live job log tailing, job-state chart, metric series table, notebook cell runner with
+  interrupt, and provider-account registration plus drain/disable/enable.
+- `motion` for state-change animation, `lucide-react` for icons, `recharts` for charts.
+- Seeded fallback data in the real wire shape, labelled `demo data` per source.
+- `scripts/smoke.sh` (built bundle served) and `scripts/e2e_console.sh` (23 checks
+  through the dev-server proxy against the real services and a real kernel).
+- Unit tests for the client, both stream parsers and formatting (`node --test`).
+- `deploy/Dockerfile` and `deploy/nginx.conf` for a static deployment with the three
+  proxies and an SPA fallback.
+
+### Changed
+
+- README, AGENTS, architecture and test plan now describe implemented behaviour and
+  the exact commands, replacing the skeleton text.
