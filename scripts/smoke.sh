@@ -28,14 +28,21 @@ check() {
   echo "ok   ${name}"
 }
 
-npx vite preview --port "${SMOKE_PORT}" --strictPort >/tmp/sean-console-preview.log 2>&1 &
+LOG="${TMPDIR:-/tmp}/sean-console-preview.log"
+node "${ROOT}/node_modules/vite/bin/vite.js" preview --host 127.0.0.1 --port "${SMOKE_PORT}" --strictPort >"${LOG}" 2>&1 &
 PREVIEW_PID=$!
 trap 'kill "${PREVIEW_PID}" 2>/dev/null || true' EXIT
 
-for _ in $(seq 1 50); do
-  if curl -fsS -o /dev/null "${BASE}/" 2>/dev/null; then break; fi
+started=0
+for _ in $(seq 1 150); do
+  if curl -fsS -o /dev/null "${BASE}/" 2>/dev/null; then started=1; break; fi
   sleep 0.2
 done
+if [ "${started}" = "0" ]; then
+  echo "the preview server never answered on ${BASE}; its log follows" >&2
+  cat "${LOG}" >&2 || true
+  exit 1
+fi
 
 check "serves the shell" "${BASE}/" '<div id="root">'
 check "references the bundle" "${BASE}/" '/assets/index-'
