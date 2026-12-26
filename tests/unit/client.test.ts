@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { Client } from "../../src/api/client.ts";
+
+interface Call {
+  url: string;
+  init: RequestInit | undefined;
+}
+
+const calls: Call[] = [];
+
+function stubFetch(responder: (call: Call) => Response): void {
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const call = { url: String(input), init };
+    calls.push(call);
+    return responder(call);
+  }) as typeof fetch;
+}
+
+afterEach(() => {
+  calls.length = 0;
+});
+
+function client(token?: string): Client {
+  return new Client({
+    controlBase: "http://control.test",
+    telemetryBase: "http://telemetry.test",
+    notebookBase: "http://gateway.test",
+    tenant: "acme",
+    owner: "alice",
+    token,
+  });
+}
+
+test("listAccounts asks for the page and sends the tenant header", async () => {
+  stubFetch(() => new Response(JSON.stringify({ items: [], count: 0 }), { status: 200 }));
+  const result = await client("tok").listAccounts();
+  assert.equal(result.ok, true);
+  assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts?limit=200");
+  const headers = calls[0]?.init?.headers as Record<string, string>;
+  assert.equal(headers["X-Sean-Tenant"], "acme");
+  assert.equal(headers.Authorization, "Bearer tok");
+});
+
+test("no token means no Authorization header", async () => {
+  stubFetch(() => new Response(JSON.stringify({ items: [], count: 0 }), { status: 200 }));
+  await client().listAccounts();
+  const headers = calls[0]?.init?.headers as Record<string, string>;
+  assert.equal(headers.Authorization, undefined);
+});
+
+test("createAccount posts the body the control plane parses", async () => {
+  stubFetch(() => new Response(JSON.stringify({ id: "acc-1" }), { status: 201 }));
+  const created = await client().createAccount({
+    display_name: "Pool E",
+    workspace_id: "sean-pool-e",
+    credential_reference: "env:MODAL_TOKEN_ID",
+    allowed_gpu_classes: ["A10G"],
+    max_gpu_count: 1,
+    priority: 100,
+    allocated_budget_minor: 10_000,
+    currency: "USD",
+  });
+  assert.equal(created.ok, true);
+  assert.equal(calls[0]?.init?.method, "POST");
+  const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
+  assert.equal(body.workspace_id, "sean-pool-e");
+  assert.deepEqual(body.allowed_gpu_classes, ["A10G"]);
+});
+
+test("patchAccount sends PATCH to the encoded account id", async () => {
+  stubFetch(() => new Response(JSON.stringify({ id: "acc/1" }), { status: 200 }));
+  const patched = await client().patchAccount("acc/1", { state: "draining" });
+  assert.equal(patched.ok, true);
+  assert.equal(calls[0]?.url, "http://control.test/v1/admin/accounts/acc%2F1");
+  assert.equal(calls[0]?.init?.method, "PATCH");
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), { state: "draining" });
+});
+
+test("a refused request is a value, not an exception", async () => {
+  stubFetch(() => new Response("credential_reference must be a reference", { status: 400 }));
+  const created = await client().createAccount({
+    display_name: "Pool E",
+    workspace_id: "sean-pool-e",
+    credential_reference: "raw-token",
+    allowed_gpu_classes: [],
+    max_gpu_count: 1,
+    priority: 100,
+    allocated_budget_minor: 0,
+    currency: "USD",
+  });
+  assert.equal(created.ok, false);
+  assert.equal(created.status, 400);
+  assert.match(created.error ?? "", /credential_reference/);
+});
+
+test("a thrown fetch becomes a failed result", async () => {
+  globalThis.fetch = (async () => {
+    throw new Error("connection refused");
+  }) as typeof fetch;
+  const result = await client().listAccounts();
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "connection refused");
+});
+
+test("listJobs reads the {items, page} envelope, not a bare array", async () => {
+  stubFetch(() =>
+    new Response(JSON.stringify({ items: [{ id: "job-1", state: "running" }], page: { has_more: false } }), {
+      status: 200,
+    }),
+  );
+  const result = await client().listJobs();
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.items.length, 1);
+  assert.equal(calls[0]?.url, "http://control.test/v1/jobs?limit=50");
+});
+
+test("listJobs does not trust an envelope without items", async () => {
+  stubFetch(() => new Response(JSON.stringify({ jobs: [] }), { status: 200 }));
+  const result = await client().listJobs();
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data?.items, []);
+});
+
+test("metrics reads the telemetry gateway's series", async () => {
+  stubFetch(() =>
+    new Response(JSON.stringify({ series: [{ name: "sean_train_loss", key: "job=\"a\"", count: 2, last_value: 0.5 }], count: 1, refused_total: 0, names: ["sean_train_loss"] }), { status: 200 }),
+  );
+  const result = await client().metrics();
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.series[0]?.name, "sean_train_loss");
+  assert.equal(calls[0]?.url, "http://telemetry.test/v1/metrics");
+});
+
+test("jobLogsPath encodes the job id", () => {
+  assert.equal(client().jobLogsPath("job/1"), "http://telemetry.test/v1/jobs/job%2F1/logs/stream");
+});
+
+test("notebook session creation carries the owner and execute carries the ticket", async () => {
+  stubFetch((call) =>
+    call.url.endsWith("/sessions")
+      ? new Response(JSON.stringify({ session_id: "s1", ticket: "t1", idle_timeout_seconds: 900 }), { status: 201 })
+      : new Response(JSON.stringify({ execution_count: 1, status: "ok", outputs: [], duration_seconds: 0.1, truncated: false }), { status: 200 }),
+  );
+  const session = await client().createNotebookSession("research");
+  assert.equal(session.data?.session_id, "s1");
+  const created = calls[0]?.init?.headers as Record<string, string>;
+  assert.equal(created["X-Sean-Owner"], "alice");
+  assert.equal(calls[0]?.url, "http://gateway.test/v1/notebooks/research/sessions");
+
+  const executed = await client().executeCell("s1", "t1", "print(1)");
+  assert.equal(executed.ok, true);
+  const executedHeaders = calls[1]?.init?.headers as Record<string, string>;
+  assert.equal(executedHeaders.Authorization, "Bearer t1");
+  assert.equal(calls[1]?.url, "http://gateway.test/v1/sessions/s1/execute");
+});
