@@ -1,17 +1,76 @@
 :root {
-  --bg: #060911;
-  --panel: #0b1220;
-  --panel-2: #0e1626;
-  --line: #1b2436;
-  --text: #e5ecf5;
-  --muted: #8698b1;
-  --accent: #5eead4;
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --bad: #f87171;
-  --info: #60a5fa;
-  --radius: 14px;
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  /* Tokens from docs/design.md. Nothing below this block may introduce a colour,
+     radius, size or shadow that is not one of these: the design system is the source
+     of truth, and a hardcoded value is a bug the check script catches. */
+  --color-primary: #0e7e4e;
+  --color-primary-hover: #15593b;
+  --color-secondary: #0c0f24;
+  --color-accent: #0070f3;
+  --color-background: #fdfdfd;
+  --color-surface: #ffffff;
+  --color-surface-dim: #f9f9f9;
+  --color-on-surface: #030303;
+  --color-on-surface-muted: #696969;
+  --color-on-primary: #fafcfb;
+  --color-outline: #e9e9e9;
+  --color-divider: #d8d8d8;
+  --color-error: #fa2733;
+
+  --rounded-sm: 4px;
+  --rounded-md: 8px;
+  --rounded-lg: 9.5px;
+  --rounded-xl: 21.5px;
+  --rounded-full: 9999px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+
+  --type-display-lg: 600 46px/1.1 var(--font-heading);
+  --type-display-md: 600 34px/1.1 var(--font-heading);
+  --type-headline-lg: 500 22px/30.25px var(--font-heading);
+  --type-headline-md: 500 18px/1.3 var(--font-heading);
+  --type-headline-sm: 500 15px/22.5px var(--font-heading);
+  --type-body-lg: 450 16px/24px var(--font-body);
+  --type-body-md: 450 14px/20px var(--font-body);
+  --type-body-sm: 500 13px/22.1px var(--font-mono);
+  --type-label-md: 500 12px/16px var(--font-body);
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+
+  --elevation-sm: rgba(0, 0, 0, 0.04) 0 1px 3px 0, rgba(0, 0, 0, 0.02) 0 1px 2px 0;
+  --elevation-md: rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  --duration-short: 150ms;
+  --duration-medium: 200ms;
+  --easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Aliases the existing rules already use, so a rule never names a raw value. */
+  --bg: var(--color-background);
+  --panel: var(--color-surface);
+  --panel-2: var(--color-surface-dim);
+  --line: var(--color-outline);
+  --text: var(--color-on-surface);
+  --muted: var(--color-on-surface-muted);
+  --accent: var(--color-primary);
+  --ok: var(--color-primary);
+  --warn: var(--color-on-surface-muted);
+  --bad: var(--color-error);
+  --info: var(--color-secondary);
+  --radius: var(--rounded-xl);
+  --mono: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-short: 1ms;
+    --duration-medium: 1ms;
+  }
 }
 
 * {
@@ -26,16 +85,23 @@ body,
 
 body {
   margin: 0;
-  background: radial-gradient(1200px 600px at 15% -10%, #0d2033 0%, var(--bg) 55%);
-  color: var(--text);
-  font: 14px/1.5 -apple-system, ui-sans-serif, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: var(--color-background);
+  color: var(--color-on-surface);
+  font: var(--type-body-md);
   -webkit-font-smoothing: antialiased;
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
+  font: var(--type-headline-lg);
   letter-spacing: -0.01em;
+  color: var(--color-on-surface);
+}
+
+h2,
+h3 {
+  font-family: var(--font-heading);
+  color: var(--color-on-surface);
 }
 
 p {
@@ -48,21 +114,46 @@ button {
 }
 
 input,
-textarea {
-  font: inherit;
-  color: inherit;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px 10px;
+textarea,
+select {
+  font: var(--type-label-md);
+  color: var(--color-on-surface);
+  background: var(--color-surface-dim);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--rounded-md);
+  padding: var(--space-sm);
+  min-height: 33px;
   outline: none;
   width: 100%;
+  transition: border-color var(--duration-short) var(--easing-standard);
+}
+
+input:hover:not(:disabled),
+textarea:hover:not(:disabled),
+select:hover:not(:disabled) {
+  border-color: var(--color-on-surface-muted);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  color: var(--color-on-surface-muted);
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 input:focus,
 textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(94 234 212 / 12%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
 .mono {
@@ -92,7 +183,7 @@ textarea:focus {
   gap: 18px;
   padding: 20px 14px;
   border-right: 1px solid var(--line);
-  background: linear-gradient(180deg, #0a1120 0%, #070b14 100%);
+  background: var(--color-surface-dim);
   position: sticky;
   top: 0;
   height: 100vh;
@@ -132,7 +223,7 @@ textarea:focus {
   gap: 10px;
   padding: 9px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--rounded-md);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -141,7 +232,7 @@ textarea:focus {
 
 .nav__item:hover {
   color: var(--text);
-  background: rgb(148 163 184 / 6%);
+  background: var(--color-surface-dim);
 }
 
 .nav__item--active {
@@ -151,9 +242,9 @@ textarea:focus {
 .nav__glow {
   position: absolute;
   inset: 0;
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgb(94 234 212 / 16%), rgb(94 234 212 / 2%));
-  border: 1px solid rgb(94 234 212 / 22%);
+  border-radius: var(--rounded-md);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 16%, transparent), color-mix(in srgb, var(--color-primary) 2%, transparent));
+  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-surface));
   z-index: 0;
 }
 
@@ -201,9 +292,9 @@ textarea:focus {
 /* Cards ------------------------------------------------------------------- */
 
 .card {
-  background: linear-gradient(180deg, var(--panel) 0%, #080e19 100%);
+  background: var(--color-surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--rounded-xl);
   padding: 14px 16px 16px;
   min-width: 0;
 }
@@ -322,7 +413,7 @@ textarea:focus {
 
 .table td {
   padding: 10px;
-  border-bottom: 1px solid rgb(27 36 54 / 60%);
+  border-bottom: 1px solid var(--color-outline);
   vertical-align: middle;
 }
 
@@ -332,11 +423,11 @@ textarea:focus {
 }
 
 .table__row:hover {
-  background: rgb(148 163 184 / 5%);
+  background: var(--color-surface-dim);
 }
 
 .table__row--selected {
-  background: rgb(94 234 212 / 6%);
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
 }
 
 .table__title {
@@ -345,8 +436,8 @@ textarea:focus {
 
 .bar {
   height: 4px;
-  border-radius: 999px;
-  background: rgb(148 163 184 / 14%);
+  border-radius: var(--rounded-full);
+  background: var(--color-outline);
   overflow: hidden;
   margin-top: 6px;
   min-width: 70px;
@@ -364,15 +455,16 @@ textarea:focus {
 
 /* Pills, buttons, fields -------------------------------------------------- */
 
+/* {components.badge} — status always carries its own label, never colour alone. */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  border: 1px solid var(--line);
-  background: rgb(148 163 184 / 8%);
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--rounded-full);
+  font: var(--type-label-md);
+  border: 1px solid var(--color-outline);
+  background: var(--color-surface-dim);
   color: var(--text);
   white-space: nowrap;
 }
@@ -383,27 +475,27 @@ textarea:focus {
 }
 
 .pill--ok {
-  color: var(--ok);
-  background: rgb(52 211 153 / 10%);
-  border-color: rgb(52 211 153 / 30%);
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-surface));
 }
 
 .pill--warn {
-  color: var(--warn);
-  background: rgb(251 191 36 / 10%);
-  border-color: rgb(251 191 36 / 30%);
+  color: var(--color-on-surface-muted);
+  background: color-mix(in srgb, var(--color-on-surface-muted) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-on-surface-muted) 30%, var(--color-surface));
 }
 
 .pill--bad {
-  color: var(--bad);
-  background: rgb(248 113 113 / 10%);
-  border-color: rgb(248 113 113 / 30%);
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-error) 30%, var(--color-surface));
 }
 
 .pill--info {
-  color: var(--info);
-  background: rgb(96 165 250 / 10%);
-  border-color: rgb(96 165 250 / 30%);
+  color: var(--color-secondary);
+  background: color-mix(in srgb, var(--color-secondary) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-secondary) 30%, var(--color-surface));
 }
 
 .pill--muted {
@@ -417,38 +509,65 @@ textarea:focus {
   background: currentColor;
 }
 
+/* button-secondary: {components.button-secondary} */
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  color: var(--text);
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 38px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--rounded-md);
+  border: 1px solid var(--color-divider);
+  background: var(--color-background);
+  color: var(--color-on-surface);
+  font: var(--type-label-md);
   cursor: pointer;
   white-space: nowrap;
+  transition: background var(--duration-short) var(--easing-standard);
 }
 
 .btn:hover:not(:disabled) {
-  border-color: rgb(94 234 212 / 40%);
+  background: var(--color-surface-dim);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
+/* button-primary: the one place {colors.primary} carries weight. */
 .btn--primary {
-  background: rgb(94 234 212 / 14%);
-  border-color: rgb(94 234 212 / 40%);
-  color: var(--accent);
+  background: var(--color-primary);
+  border-color: transparent;
+  color: var(--color-on-primary);
+  border-radius: var(--rounded-lg);
 }
 
+.btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+/* Compact table actions stay secondary buttons: several of them sit in one row, and a
+   row of green buttons would spend the emphasis the primary action needs. */
 .btn--tiny {
-  padding: 3px 8px;
-  font-size: 11px;
-  border-radius: 8px;
+  min-height: 30px;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 12px;
+  border-radius: var(--rounded-md);
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .btn--tiny {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 .row {
@@ -503,17 +622,17 @@ textarea:focus {
   gap: 8px;
   margin-top: 10px;
   padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgb(248 113 113 / 30%);
-  background: rgb(248 113 113 / 8%);
-  color: #fecaca;
+  border-radius: var(--rounded-md);
+  border: 1px solid color-mix(in srgb, var(--color-error) 30%, var(--color-surface));
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-surface));
+  color: var(--color-error);
   font-size: 12px;
 }
 
 .alert--ok {
-  border-color: rgb(52 211 153 / 30%);
-  background: rgb(52 211 153 / 8%);
-  color: #a7f3d0;
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-surface));
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+  color: var(--color-primary);
 }
 
 /* Logs -------------------------------------------------------------------- */
@@ -536,15 +655,15 @@ textarea:focus {
   grid-template-columns: 66px 96px 1fr;
   gap: 8px;
   padding: 3px 6px;
-  border-radius: 6px;
+  border-radius: var(--rounded-sm);
 }
 
 .log__row:nth-child(odd) {
-  background: rgb(148 163 184 / 4%);
+  background: var(--color-surface-dim);
 }
 
 .log__time {
-  color: #526481;
+  color: var(--color-on-surface-muted);
 }
 
 .log__kind {
@@ -557,7 +676,7 @@ textarea:focus {
 .log__text {
   white-space: pre-wrap;
   word-break: break-word;
-  color: #cbd5e1;
+  color: var(--color-on-surface);
 }
 
 .log__row--warn .log__text {
@@ -576,7 +695,7 @@ textarea:focus {
   gap: 6px;
   padding: 30px 16px;
   border: 1px dashed var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--rounded-xl);
   color: var(--muted);
   text-align: center;
 }
@@ -643,8 +762,8 @@ textarea:focus {
   padding: 10px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--line);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--panel) 0%, #080e19 100%);
+  border-radius: var(--rounded-xl);
+  background: var(--color-surface);
 }
 
 .cell--running {
@@ -681,7 +800,7 @@ textarea:focus {
 
 .cell__editor {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--rounded-md);
   overflow: hidden;
 }
 
@@ -689,7 +808,7 @@ textarea:focus {
   font-family: var(--mono);
   font-size: 12.5px;
   min-height: 72px;
-  background: #0a1120;
+  background: var(--color-surface-dim);
 }
 
 .cell__editor .cm-editor.cm-focused {
@@ -701,7 +820,7 @@ textarea:focus {
 }
 
 .cell__editor .cm-gutters {
-  background: #0a1120;
+  background: var(--color-surface-dim);
   border-right: 1px solid var(--line);
 }
 
@@ -711,8 +830,8 @@ textarea:focus {
   gap: 4px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #070b14;
+  border-radius: var(--rounded-md);
+  background: var(--color-surface-dim);
   max-height: 380px;
   overflow: auto;
 }
@@ -724,7 +843,7 @@ textarea:focus {
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
-  color: #cbd5e1;
+  color: var(--color-on-surface);
 }
 
 .cell__text--warn {

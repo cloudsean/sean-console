@@ -48,6 +48,25 @@ python3 scripts/check.py
 checkouts and exits `0` with `SKIP` when they are missing. CI runs the checks in
 `.github/workflows/ci.yml`.
 
+## Design system
+
+`docs/design.md` is the source of truth for colour, type, spacing, radii and component
+anatomy; `skills/design-system/SKILL.md` is the rule for applying it. Load that skill
+before building or restyling any UI here.
+
+- Every colour, radius, font and spacing value comes from the tokens in
+  `src/styles.css` (`:root`). A raw `#hex`, `rgb()`, pixel radius or font stack outside
+  that block is a bug, and `scripts/check_design.py` fails the build on it.
+- Interactive primitives need hover, focus-visible and disabled states. A component with
+  only a default state is incomplete.
+- Status is never conveyed by colour alone: the pill carries a word.
+- `{colors.accent}` is for inline links only; primary actions use `{colors.primary}`.
+- Where the spec is silent, ask rather than invent. The one place it is silent today is a
+  warning colour: `--warn` maps to `{colors.on-surface-muted}` until someone decides.
+- The three families (Manrope, Inter, Source Code Pro) are named in the tokens but not
+  self-hosted by this repository; serving them is a deployment step, and until then the
+  stacks fall back to the platform UI font.
+
 ## Working rules
 
 - Contract-first: land the contract change before the consumer.
