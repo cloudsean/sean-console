@@ -26,6 +26,19 @@ export default defineConfig({
       },
     },
   },
-  build: { outDir: "dist", sourcemap: true },
+  build: {
+    outDir: "dist",
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom"],
+          motion: ["motion/react"],
+          charts: ["recharts"],
+          editor: ["codemirror", "@codemirror/state", "@codemirror/view", "@codemirror/lang-python", "@codemirror/theme-one-dark"],
+        },
+      },
+    },
+  },
   preview: { port: 4173 },
 });

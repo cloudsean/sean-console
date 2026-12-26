@@ -18,6 +18,8 @@ The console renders state it does not own and never writes to another component'
 - Do not deploy to production, rotate secrets, or merge failing checks without
   explicit authorization from the owner.
 - Do not present seeded data as real: every fallback carries a `demo data` label.
+- Do not render notebook output as HTML. Untrusted code produced it; the collector
+  appends text nodes only.
 
 ## Contracts consumed
 
@@ -25,7 +27,7 @@ The console renders state it does not own and never writes to another component'
 |---|---|
 | `sean-control` | `GET/POST /v1/jobs`, `GET/DELETE /v1/jobs/{id}`, `GET/POST /v1/admin/accounts`, `PATCH /v1/admin/accounts/{id}` |
 | `sean-observability` | `GET /v1/jobs/{id}/logs`, `GET /v1/jobs/{id}/logs/stream`, `GET /v1/metrics` |
-| `sean-notebook-gateway` | `POST /v1/notebooks/{id}/sessions`, `POST /v1/sessions/{id}/execute`, `POST /v1/sessions/{id}/interrupt`, `GET /v1/sessions/{id}/events` |
+| `sean-notebook-gateway` | `POST /v1/notebooks/{id}/sessions`, `POST /v1/sessions/{id}/execute`, `POST /v1/sessions/{id}/interrupt`, `POST /v1/sessions/{id}/restart`, `GET /v1/sessions/{id}/events`, `DELETE /v1/sessions/{id}` |
 
 The bodies are mirrored in `src/api/types.ts` and pinned by `tests/unit/client.test.ts`.
 The control plane nests the submitted document, so the GPU request is

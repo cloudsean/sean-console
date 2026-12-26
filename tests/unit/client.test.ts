@@ -132,6 +132,23 @@ test("metrics reads the telemetry gateway's series", async () => {
   assert.equal(calls[0]?.url, "http://telemetry.test/v1/metrics");
 });
 
+test("restartSession posts to the restart route with the ticket", async () => {
+  stubFetch(() => new Response(JSON.stringify({ session_id: "s1", status: "restarted" }), { status: 200 }));
+  const restarted = await client().restartSession("s1", "t1");
+  assert.equal(restarted.ok, true);
+  assert.equal(calls[0]?.url, "http://gateway.test/v1/sessions/s1/restart");
+  assert.equal(calls[0]?.init?.method, "POST");
+  assert.equal((calls[0]?.init?.headers as Record<string, string>).Authorization, "Bearer t1");
+});
+
+test("closeSession deletes the session", async () => {
+  stubFetch(() => new Response(null, { status: 204 }));
+  const closed = await client().closeSession("s1", "t1");
+  assert.equal(closed.ok, true);
+  assert.equal(calls[0]?.url, "http://gateway.test/v1/sessions/s1");
+  assert.equal(calls[0]?.init?.method, "DELETE");
+});
+
 test("jobLogsPath encodes the job id", () => {
   assert.equal(client().jobLogsPath("job/1"), "http://telemetry.test/v1/jobs/job%2F1/logs/stream");
 });

@@ -22,6 +22,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Unit tests for the client, both stream parsers and formatting (`node --test`).
 - `deploy/Dockerfile` and `deploy/nginx.conf` for a static deployment with the three
   proxies and an SPA fallback.
+- A real notebook editor: CodeMirror 6 cells, run one or all, interrupt, restart, close,
+  clear outputs, move and delete cells, Shift-Enter to run, autosave to `localStorage`.
+- A pure notebook reducer (`src/notebook/model.ts`) with 24 unit tests, and five more
+  end-to-end checks: namespace persistence between cells, restart clearing it, close, and
+  the refusal of a cell after close.
+- Code splitting: CodeMirror loads only with the Notebooks page.
 
 ### Changed
 

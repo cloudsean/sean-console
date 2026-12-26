@@ -1,163 +1,124 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
-import { Bug, Play, Square, TerminalSquare } from "lucide-react";
-import type { CellResult, Client } from "../api/client";
-import type { NotebookSession, SessionEvent } from "../api/types";
+import { ArrowDown, ArrowUp, Bug, CirclePlus, Eraser, Play, PlayCircle, Power, RotateCcw, Square, Trash2 } from "lucide-react";
+import type { Client } from "../api/client";
+import { CellEditor } from "../components/CellEditor";
+import { CellOutputView } from "../components/CellOutput";
 import { EmptyState, PageHeader } from "../components/Shell";
-import { streamSessionEvents } from "../lib/sse";
+import { useNotebook } from "../notebook/useNotebook";
 
 const SAMPLE = `import platform
 print("kernel", platform.python_version())`;
 
-function outputText(event: SessionEvent): string {
-  const output = (event.data?.output ?? {}) as Record<string, unknown>;
-  if (typeof output.text === "string") return output.text;
-  if (typeof output.data === "string") return output.data;
-  if (typeof output.ename === "string") return `${output.ename}: ${String(output.evalue ?? "")}`;
-  if (typeof event.data?.source === "string") return event.data.source;
-  return event.kind;
-}
-
-export function Notebooks({ client }: { client: Client }) {
+export default function Notebooks({ client }: { client: Client }) {
   const [notebookId, setNotebookId] = useState("research");
-  const [session, setSession] = useState<NotebookSession | null>(null);
-  const [source, setSource] = useState(SAMPLE);
-  const [outputs, setOutputs] = useState<SessionEvent[]>([]);
-  const [result, setResult] = useState<CellResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [draftId, setDraftId] = useState("research");
+  const notebook = useNotebook(client, draftId);
+  const { doc } = notebook;
 
-  useEffect(() => {
-    if (!session) return;
-    const controller = new AbortController();
-    void streamSessionEvents(client.sessionEventsPath(session.session_id), {
-      headers: client.sessionHeaders(session.ticket),
-      signal: controller.signal,
-      onEvent: (event) => setOutputs((current) => [...current.slice(-200), event]),
-      onError: (message) => setError(message),
-    });
-    return () => controller.abort();
-  }, [client, session]);
-
-  async function start() {
-    setError(null);
-    setResult(null);
-    setOutputs([]);
-    const created = await client.createNotebookSession(notebookId);
-    if (!created.ok || !created.data) {
-      setSession(null);
-      setError(created.error ?? "the gateway did not create a session");
-      return;
-    }
-    setSession(created.data);
-  }
-
-  async function run() {
-    if (!session) return;
-    setBusy(true);
-    setError(null);
-    const executed = await client.executeCell(session.session_id, session.ticket, source);
-    setBusy(false);
-    if (!executed.ok || !executed.data) {
-      setError(executed.error ?? "the cell did not run");
-      return;
-    }
-    setResult(executed.data);
-  }
-
-  async function interrupt() {
-    if (!session) return;
-    const stopped = await client.interruptCell(session.session_id, session.ticket);
-    if (!stopped.ok) setError(stopped.error ?? "interrupt failed");
-  }
+  const saved = notebook.saved === "saving" ? "saving…" : notebook.saved === "saved" ? "saved" : "draft";
+  const session = notebook.session ? `session ${notebook.session.session_id.slice(0, 8)}` : "no session";
 
   return (
     <>
       <PageHeader
         title="Notebooks"
-        subtitle="A cell runs against one live kernel session, not a fresh sandbox per request"
+        subtitle="Cells run on one live kernel; the draft is autosaved in this browser"
         actions={
-          <span className={`pill ${session ? "pill--ok" : "pill--muted"}`}>
-            {session ? `session ${session.session_id.slice(0, 12)}` : "no session"}
-          </span>
+          <>
+            <span className={`pill ${notebook.session ? "pill--ok" : "pill--muted"}`}>{session}</span>
+            <span className={`pill ${notebook.saved === "saved" ? "pill--ok" : "pill--muted"}`}>{saved}</span>
+          </>
         }
       />
 
-      <div className="grid grid--wide">
-        <section className="card">
-          <header className="card__head">
-            <span className="card__label">Cell</span>
-            <TerminalSquare size={16} aria-hidden className="card__icon" />
-          </header>
-
-          <div className="row">
-            <label className="field">
-              <span className="muted small">notebook</span>
-              <input value={notebookId} onChange={(event) => setNotebookId(event.target.value)} spellCheck={false} />
-            </label>
-            <div className="field field--action">
-              <button type="button" className="btn" onClick={() => void start()}>
-                {session ? "reconnect" : "start session"}
-              </button>
-            </div>
-          </div>
-
-          <textarea
-            className="editor mono"
-            value={source}
-            onChange={(event) => setSource(event.target.value)}
-            spellCheck={false}
-            rows={8}
-            aria-label="Cell source"
-          />
-
-          <div className="row row--gap">
-            <button type="button" className="btn btn--primary" onClick={() => void run()} disabled={!session || busy}>
-              <Play size={14} aria-hidden /> {busy ? "running" : "run cell"}
-            </button>
-            <button type="button" className="btn" onClick={() => void interrupt()} disabled={!session}>
-              <Square size={14} aria-hidden /> interrupt
-            </button>
-            {result ? (
-              <span className="muted small mono">
-                [{result.execution_count}] {result.status} · {result.duration_seconds.toFixed(2)}s
-                {result.truncated ? " · truncated" : ""}
-              </span>
-            ) : null}
-          </div>
-
-          {error ? (
-            <p className="alert">
-              <Bug size={14} aria-hidden /> {error}
-            </p>
-          ) : null}
-        </section>
-
-        <motion.section className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-          <header className="card__head">
-            <span className="card__label">Output</span>
-            <span className="muted small">{outputs.length} events</span>
-          </header>
-          {outputs.length === 0 ? (
-            <EmptyState
-              title="Nothing executed yet"
-              hint="Start a session, then run a cell. Outputs stream from the kernel through the gateway."
+      <section className="card notebook__bar">
+        <div className="row row--gap">
+          <label className="field notebook__name">
+            <span className="muted small">notebook</span>
+            <input
+              value={notebookId}
+              onChange={(event) => setNotebookId(event.target.value)}
+              onBlur={() => setDraftId(notebookId.trim() || "research")}
+              spellCheck={false}
             />
-          ) : (
-            <ol className="log">
-              {outputs.map((event) => (
-                <li
-                  key={event.sequence}
-                  className={`log__row log__row--${event.kind === "execution_failed" ? "error" : "info"}`}
-                >
-                  <span className="log__time">{String(event.sequence).padStart(3, "0")}</span>
-                  <span className="log__kind">{event.kind}</span>
-                  <span className="log__text">{outputText(event).trimEnd()}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </motion.section>
+          </label>
+          <button type="button" className="btn btn--primary" onClick={() => void notebook.runAll()} disabled={notebook.running || notebook.connecting}>
+            <PlayCircle size={14} aria-hidden /> run all
+          </button>
+          <button type="button" className="btn" onClick={() => void notebook.interrupt()} disabled={!notebook.session}>
+            <Square size={14} aria-hidden /> interrupt
+          </button>
+          <button type="button" className="btn" onClick={() => void notebook.restart()} disabled={!notebook.session || notebook.running}>
+            <RotateCcw size={14} aria-hidden /> restart kernel
+          </button>
+          <button type="button" className="btn" onClick={() => notebook.clear()}>
+            <Eraser size={14} aria-hidden /> clear outputs
+          </button>
+          <button type="button" className="btn" onClick={() => void notebook.disconnect()} disabled={!notebook.session}>
+            <Power size={14} aria-hidden /> close session
+          </button>
+        </div>
+        {notebook.error ? (
+          <p className="alert">
+            <Bug size={14} aria-hidden /> {notebook.error}
+          </p>
+        ) : null}
+        <p className="muted small">Shift-Enter runs the cell you are in. A session is created on the first run.</p>
+      </section>
+
+      {doc.cells.length === 0 ? (
+        <EmptyState title="No cells" hint="Add one to start." />
+      ) : (
+        <ol className="cells">
+          {doc.cells.map((cell, index) => (
+            <motion.li key={cell.id} className={`cell cell--${cell.status}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <div className="cell__gutter">
+                <button type="button" className="btn btn--tiny btn--icon" onClick={() => void notebook.run(cell.id)} disabled={notebook.running} title="Run this cell (Shift-Enter)">
+                  <Play size={12} aria-hidden />
+                </button>
+                <span className="cell__count mono small">{cell.execution_count ?? "·"}</span>
+              </div>
+              <div className="cell__body">
+                <CellEditor
+                  value={cell.source}
+                  onChange={(source) => notebook.edit(cell.id, source)}
+                  onRun={() => void notebook.run(cell.id)}
+                  label={`cell ${index + 1}`}
+                />
+                <CellOutputView outputs={cell.outputs} truncated={cell.truncated} error={cell.error} />
+                <div className="cell__actions">
+                  <span className="muted small">
+                    {cell.status === "running" ? "running…" : cell.status === "ok" ? `ok${cell.duration_seconds !== null ? ` · ${cell.duration_seconds.toFixed(2)}s` : ""}` : cell.status === "error" ? "error" : "idle"}
+                  </span>
+                  <div className="row row--tight">
+                    <button type="button" className="btn btn--tiny" onClick={() => notebook.add(cell.id)} title="Add a cell below">
+                      <CirclePlus size={12} aria-hidden /> below
+                    </button>
+                    <button type="button" className="btn btn--tiny" onClick={() => notebook.move(cell.id, -1)} disabled={index === 0} title="Move up">
+                      <ArrowUp size={12} aria-hidden />
+                    </button>
+                    <button type="button" className="btn btn--tiny" onClick={() => notebook.move(cell.id, 1)} disabled={index === doc.cells.length - 1} title="Move down">
+                      <ArrowDown size={12} aria-hidden />
+                    </button>
+                    <button type="button" className="btn btn--tiny" onClick={() => notebook.remove(cell.id)} title="Delete this cell">
+                      <Trash2 size={12} aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.li>
+          ))}
+        </ol>
+      )}
+
+      <div className="row row--gap">
+        <button type="button" className="btn" onClick={() => notebook.add(null)}>
+          <CirclePlus size={14} aria-hidden /> add cell
+        </button>
+        <button type="button" className="btn" onClick={() => notebook.edit(doc.cells[0]?.id ?? "", SAMPLE)} disabled={doc.cells.length === 0}>
+          insert sample
+        </button>
       </div>
     </>
   );
