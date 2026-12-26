@@ -1,0 +1,147 @@
+/** The control plane's job body, as it answers on /v1/jobs. */
+export type JobState =
+  | "submitted"
+  | "queued"
+  | "preparing"
+  | "starting"
+  | "running"
+  | "checkpointing"
+  | "migrating"
+  | "recovering"
+  | "paused"
+  | "finalizing"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface GPURequest {
+  count?: number;
+  type?: string;
+  min_vram?: string;
+}
+
+/** The submitted document, nested: the control plane stores the whole body as `spec`. */
+export interface JobSpec {
+  resources?: { gpu?: GPURequest };
+  budget?: { max_cost?: number };
+  datasets?: Array<{ source?: string; mount?: string }>;
+  entrypoint?: { command?: string[] };
+}
+
+export interface JobDocument {
+  apiVersion?: string;
+  kind?: string;
+  metadata?: { name?: string };
+  spec?: JobSpec;
+}
+
+export interface Job {
+  id: string;
+  tenant_id: string;
+  name: string;
+  state: JobState;
+  spec?: JobDocument;
+  current_attempt_id?: string;
+  fencing_epoch: number;
+  generation: number;
+  observed_generation: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobsPage {
+  items: Job[];
+  page: { has_more: boolean; next_cursor?: string };
+}
+
+export const TERMINAL_STATES: JobState[] = ["completed", "failed", "cancelled"];
+
+export const ACTIVE_STATES: JobState[] = [
+  "submitted",
+  "queued",
+  "preparing",
+  "starting",
+  "running",
+  "checkpointing",
+  "migrating",
+  "recovering",
+  "paused",
+  "finalizing",
+];
+
+/** One line from the telemetry gateway's log stream. */
+export interface LogEvent {
+  id?: string;
+  tenant_id: string;
+  job_id: string;
+  attempt_id?: string;
+  worker_id: string;
+  worker_seq: number;
+  sequence: number;
+  level: string;
+  message: string;
+  fields?: Record<string, unknown>;
+  occurred_at: string;
+}
+
+/** One event from a notebook session's execution stream. */
+export interface SessionEvent {
+  sequence: number;
+  kind: string;
+  data?: Record<string, unknown>;
+  at?: string;
+}
+
+export interface MetricSeries {
+  name: string;
+  labels: Record<string, string>;
+  key: string;
+  count: number;
+  last_value: number;
+  last_at: string;
+}
+
+export interface MetricsSnapshot {
+  series: MetricSeries[];
+  count: number;
+  refused_total: number;
+  names: string[];
+}
+
+export type AccountState = "registered" | "active" | "standby" | "draining" | "unavailable" | "disabled";
+
+/** The control plane's provider account body, verbatim. */
+export interface ProviderAccount {
+  id: string;
+  tenant_id: string;
+  provider: string;
+  display_name: string;
+  workspace_id: string;
+  region?: string;
+  credential_reference: string;
+  allowed_gpu_classes: string[];
+  max_gpu_count: number;
+  priority: number;
+  allocated_budget_minor: number;
+  currency: string;
+  state: AccountState;
+  generation: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccountsList {
+  items: ProviderAccount[];
+  count: number;
+}
+
+/** What an operator may set. Provider-observed states stay provider-owned. */
+export const ADMIN_STATES: AccountState[] = ["active", "standby", "draining", "disabled"];
+
+export const GPU_CLASSES = ["T4", "L4", "L40S", "A10G", "A100-40GB", "A100-80GB", "H100", "H200", "B200"];
+
+export interface NotebookSession {
+  session_id: string;
+  ticket: string;
+  idle_timeout_seconds: number;
+}
