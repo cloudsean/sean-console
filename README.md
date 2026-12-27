@@ -92,6 +92,7 @@ sean-console/
 │   ├── notebook/           document model (pure) and the session hook
 │   ├── pages/              overview, training, notebooks, accounts
 │   ├── App.tsx             hash router and page transitions
+│   ├── fonts.css           the three typefaces, served from public/fonts
 │   └── styles.css          dark design tokens
 └── tests/unit/             node:test suites
 ```

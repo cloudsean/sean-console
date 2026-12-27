@@ -69,13 +69,16 @@ def main() -> int:
         scanned += 1
         rel = path.relative_to(ROOT)
         raw = path.read_bytes()
-        if b"\r\n" in raw:
-            checks += 1
-            failures.append("%s: CRLF line endings" % rel)
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
+            # A binary file has no line endings to police. This check reads every file,
+            # and a vendored font is a file: matching bytes in a glyph table is not a
+            # style problem.
             continue
+        if b"\r\n" in raw:
+            checks += 1
+            failures.append("%s: CRLF line endings" % rel)
         if path.suffix in TEXT_SUFFIXES or path.name in {".gitignore", ".gitkeep", "Makefile"}:
             for number, line in enumerate(text.splitlines(), 1):
                 if line != line.rstrip():
