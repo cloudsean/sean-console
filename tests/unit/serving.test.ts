@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftToRequest, displayEndpoint, emptyDraft, leaseLeft, pillState, reachable } from "../../src/lib/serving.ts";
+import {
+  draftToRequest,
+  displayEndpoint,
+  durationMs,
+  emptyDraft,
+  gpuLabel,
+  idleLeft,
+  leaseLeft,
+  pillState,
+  reachable,
+} from "../../src/lib/serving.ts";
 import type { Serving } from "../../src/api/types.ts";
 
 function serving(overrides: Partial<Serving> = {}): Serving {
@@ -19,6 +29,8 @@ function serving(overrides: Partial<Serving> = {}): Serving {
     state: "running",
     endpoint: "https://sb-1.tunnel.invalid:8000/",
     ttl: "1h0m0s",
+    idle_timeout: "15m0s",
+    last_activity_at: new Date().toISOString(),
     expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -34,6 +46,7 @@ test("only a model is sent when the caller chose nothing else", () => {
     gpu: "A10G",
     gpu_count: 1,
     ttl: "1h",
+    idle_timeout: "15m",
   });
 });
 
@@ -87,4 +100,32 @@ test("serving states map onto the pill without inventing a new vocabulary", () =
   assert.equal(pillState("running"), "running");
   assert.equal(pillState("stopped"), "cancelled");
   assert.equal(pillState("failed"), "failed");
+});
+
+test("an endpoint with no card is called cpu, not an empty gpu class", () => {
+  assert.equal(gpuLabel(serving()), "A10G");
+  assert.equal(gpuLabel(serving({ gpu: "A100", gpu_count: 2 })), "A100 x2");
+  assert.equal(gpuLabel(serving({ gpu: "", gpu_count: 0 })), "cpu");
+});
+
+test("go durations are read as durations, not as a leading number", () => {
+  // parseInt("15m0s") is 15, which would show a fifteen-second window as fifteen minutes.
+  assert.equal(durationMs("15m0s"), 15 * 60_000);
+  assert.equal(durationMs("1h0m0s"), 3_600_000);
+  assert.equal(durationMs("90s"), 90_000);
+  assert.equal(Number.isNaN(durationMs("soon")), true);
+});
+
+test("idle left is counted from the last touch, which is not the lease", () => {
+  const now = Date.parse("2026-01-01T12:00:00Z");
+  assert.equal(
+    idleLeft(serving({ idle_timeout: "15m0s", last_activity_at: "2026-01-01T11:55:00Z" }), now),
+    "10m idle left",
+  );
+  assert.equal(
+    idleLeft(serving({ idle_timeout: "15m0s", last_activity_at: "2026-01-01T11:40:00Z" }), now),
+    "idle",
+  );
+  // "0s" is a caller saying the lease is the only deadline.
+  assert.equal(idleLeft(serving({ idle_timeout: "0s" }), now), "lease only");
 });
