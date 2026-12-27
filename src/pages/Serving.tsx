@@ -10,15 +10,19 @@ import {
   draftToRequest,
   displayEndpoint,
   emptyDraft,
+  gpuLabel,
+  idleLeft,
   leaseLeft,
   pillState,
   reachable,
   type ServingDraft,
 } from "../lib/serving";
 
-const RUNTIMES = ["vllm", "sglang"] as const;
+const RUNTIMES = ["vllm", "sglang", "tgi", "tei", "llamacpp"] as const;
 const QUANTIZATIONS = ["", "awq", "gptq", "fp8", "bitsandbytes", "squeezellm"] as const;
-const GPUS = ["A10G", "A100", "H100"] as const;
+// "cpu" is not a cheaper card: it is an endpoint with no card at all, which is what an
+// embedding model or a small GGUF should be.
+const GPUS = ["A10G", "A100", "H100", "cpu"] as const;
 
 export function Serving({ client }: { client: Client }) {
   const [servings, setServings] = useState<Serving[]>([]);
@@ -93,6 +97,14 @@ export function Serving({ client }: { client: Client }) {
     const result = await client.stopServing(serving.id);
     setBusy(false);
     if (!result.ok) setError(result.error ?? "could not stop the serving");
+    await refresh();
+  };
+
+  // The reaper releases a worker nobody has asked for; a page polling a model that is in
+  // use is asking for it, so this is what keeps it up without stopping the poll loop.
+  const keepAlive = async (serving: Serving) => {
+    const result = await client.touchServing(serving.id);
+    if (!result.ok) setError(result.error ?? "could not record activity");
     await refresh();
   };
 
@@ -207,6 +219,14 @@ export function Serving({ client }: { client: Client }) {
               />
             </label>
             <label className="field">
+              <span>Idle timeout</span>
+              <input
+                value={draft.idleTimeout}
+                onChange={(event) => setDraft({ ...draft, idleTimeout: event.target.value })}
+                placeholder="15m (default); 0 keeps it for the lease"
+              />
+            </label>
+            <label className="field">
               <span>Revision (optional)</span>
               <input
                 value={draft.revision}
@@ -309,8 +329,10 @@ export function Serving({ client }: { client: Client }) {
                 <th>Model</th>
                 <th>Runtime</th>
                 <th>Quant</th>
+                <th>Accelerator</th>
                 <th>State</th>
                 <th>Lease</th>
+                <th>Idle</th>
                 <th>Endpoint</th>
                 <th />
               </tr>
@@ -329,14 +351,27 @@ export function Serving({ client }: { client: Client }) {
                   </td>
                   <td>{serving.runtime}</td>
                   <td>{serving.quantization || "—"}</td>
+                  <td>{gpuLabel(serving)}</td>
                   <td>
                     <StatusPill state={pillState(serving.state)} />
                   </td>
                   <td>{leaseLeft(serving)}</td>
+                  <td>{idleLeft(serving)}</td>
                   <td>
                     {reachable(serving) ? <code>{displayEndpoint(serving)}</code> : <span className="muted">—</span>}
                   </td>
                   <td>
+                    <button
+                      type="button"
+                      className="button button--ghost"
+                      disabled={serving.state !== "running" || busy}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void keepAlive(serving);
+                      }}
+                    >
+                      <RefreshCw size={12} aria-hidden /> keep
+                    </button>{" "}
                     <button
                       type="button"
                       className="button button--ghost"

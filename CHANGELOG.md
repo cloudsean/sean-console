@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Serving page: runtimes `tgi`, `tei` and `llamacpp` in the picker, `cpu` in the GPU picker
+  (an endpoint with no card, which the table calls `cpu` rather than an empty class), an
+  `idle_timeout` field, an **Idle** column, and a **keep** button that touches the serving so
+  the idle reaper does not release a worker underneath someone using it.
+
 - A Serving page: start a model from the console (model or `alias://name`, runtime,
   quantization, GPU count, lease, optional sidecar), see every serving with its state,
   quantization, remaining lease and redacted endpoint, read the **model log** and the

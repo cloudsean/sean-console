@@ -221,6 +221,10 @@ export interface Serving {
   endpoint?: string;
   worker_ref?: string;
   ttl: string;
+  /** How long it may go unused before the control plane releases it; "0s" is lease only. */
+  idle_timeout: string;
+  /** What this side has seen: a read, or an explicit touch. */
+  last_activity_at?: string;
   expires_at: string;
   created_at: string;
   updated_at: string;

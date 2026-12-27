@@ -46,6 +46,7 @@ export interface NewServingInput {
   gpu?: string;
   gpu_count?: number;
   ttl?: string;
+  idle_timeout?: string;
   sidecar?: boolean;
 }
 
@@ -330,6 +331,17 @@ export class Client {
       this.config.controlBase,
       `/v1/serve/${encodeURIComponent(id)}/logs${query}`,
     );
+  }
+
+  /**
+   * Says the endpoint is still in use. A client that talks to the model through its tunnel
+   * never reaches the control plane, so without this the idle reaper sees an abandoned
+   * model and releases the worker under it.
+   */
+  touchServing(id: string): Promise<Result<ServingCreated>> {
+    return this.request<ServingCreated>(this.config.controlBase, `/v1/serve/${encodeURIComponent(id)}/touch`, {
+      method: "POST",
+    });
   }
 
   stopServing(id: string): Promise<Result<ServingCreated>> {
