@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The console's own mark: `public/logo.png` in the sidebar brand on every page, where a
+  `lucide-react` `CircleDot` stood in before, with `public/favicon.png` and
+  `public/apple-touch-icon.png` behind `<link rel="icon">` and `<link rel="apple-touch-icon">`
+  in `index.html`. One asset, one size rule in `.brand__mark`, no per-page copy.
+
 - Serving page: runtimes `tgi`, `tei` and `llamacpp` in the picker, `cpu` in the GPU picker
   (an endpoint with no card, which the table calls `cpu` rather than an empty class), an
   `idle_timeout` field, an **Idle** column, and a **keep** button that touches the serving so

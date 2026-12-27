@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Activity, Boxes, CircleDot, Cpu, FlaskConical, LayoutDashboard, Server, ServerCog } from "lucide-react";
+import { Activity, Boxes, Cpu, FlaskConical, LayoutDashboard, Server, ServerCog } from "lucide-react";
 
 export type PageId = "overview" | "jobs" | "notebooks" | "serving" | "accounts";
 
@@ -30,7 +30,9 @@ export function Shell({
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <CircleDot size={18} className="brand__mark" aria-hidden />
+          {/* The one mark every page shares: `public/logo.png`, declared once here and as the
+              tab icon in index.html. Empty alt because the name beside it is already "SEAN". */}
+          <img src="/logo.png" alt="" width={32} height={23} className="brand__mark" />
           <div>
             <p className="brand__name">SEAN</p>
             <p className="brand__sub">Autonomous cloud</p>
