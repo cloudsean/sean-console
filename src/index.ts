@@ -4,3 +4,6 @@ export * from "./reorder.ts";
 export * from "./autosave.ts";
 export * from "./events.ts";
 export * from "./output.ts";
+export * from "./components/CellList.tsx";
+export * from "./components/OutputView.tsx";
+export * from "./components/NotebookEditor.tsx";

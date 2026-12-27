@@ -4,7 +4,7 @@ Reusable notebook editor and cell rendering package.
 
 - **Owner:** `@cloudsean/notebook-frontend`
 - **Stack:** React / TypeScript / CodeMirror 6
-- **Status:** core implemented. The ipynb document model, windowed rendering, cell
+- **Status:** core and components implemented. The ipynb document model, windowed rendering, cell
   reordering, revision autosave with conflict detection, gateway execution events and
   output sanitising work and are covered by `node --test`; the React components that
   mount them are not in this repository yet.
@@ -33,6 +33,7 @@ Every criterion maps to a named test.
 | Reconnect | `a replay after a reconnect adds every output once` |
 | Autosave conflict | `surfaces a conflict and rebases the next save onto the server revision` |
 | Unsafe HTML blocked | `drops a script and the code inside it`, `refuses a javascript url and keeps a plain link`, `drops an iframe with its content` |
+| Rendered components | `renders the cells of one window in document order`, `the editor renders its title, cell count and the add button`, `output html is sanitised before it reaches the DOM` |
 
 ## Verification
 
@@ -96,6 +97,23 @@ python3 scripts/check.py
 
 Node 22.18 or newer runs the TypeScript sources and tests directly, so the package
 has no runtime dependency and no build step: it is published as source.
+
+## Components
+
+React 18, no bundler assumed: the package is TypeScript source and the components are
+`.tsx`, compiled only for their own tests (`npm run test:components`), so a consumer's
+bundler decides the rest.
+
+| Component | What it does |
+|---|---|
+| `NotebookEditor` | title bar with cell count and autosave status, one page of cells, add-cell and paging |
+| `CellList` | renders one window of cells (`visibleCells`), each with a reorder control and a source textarea |
+| `OutputView` / `OutputList` | stream and error outputs as text, rich outputs through the sanitiser before `dangerouslySetInnerHTML` |
+
+The editor takes `notebook` and `onChange`, so an autosave session, a conflict banner or a
+history stack is the caller's shape, not a fixed one. `NotebookEditor` deliberately keeps
+the source editor a `<textarea>`: CodeMirror is the console's dependency, and a package that
+hard-codes it cannot be mounted anywhere else.
 
 ## How it works
 

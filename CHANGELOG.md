@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- React components: `NotebookEditor` (title bar, cell count, autosave status, add-cell and
+  paging), `CellList` (one window of cells with reorder controls and a source textarea) and
+  `OutputView`/`OutputList` (streams and errors as text, rich output sanitised before
+  `dangerouslySetInnerHTML`). React 18 is a peer dependency; the components are compiled only
+  for their own tests.
+- `tsconfig.build.json` plus `npm run test:components`: JSX cannot run under Node's type
+  stripping, so the component tests are rendered to static markup from compiled output.
+
 - Repository skeleton: boundaries, ownership, contracts and acceptance criteria.
   No runtime behaviour.
 - `src/document.ts`: the nbformat 4 document model. Parsing keeps 4.5 cell ids and
