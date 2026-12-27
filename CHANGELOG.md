@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The log view reads the control plane. `jobLogsPath` pointed at the telemetry gateway's
+  `/logs/stream`, but a job's output belongs to the service that collects it from the
+  provider — streaming a second copy from somewhere else is a copy that drifts. It is
+  `/api/v1/jobs/{id}/logs?follow=true` now, and `scripts/e2e_console.sh` asserts that path
+  replays a line and streams it.
 - The console serves its own typefaces. Manrope, Inter and Source Code Pro are the
   families `docs/design.md` names, and they were neither loaded nor defined — the tokens
   pointed at each other, so every page rendered in a browser default. `src/fonts.css`

@@ -323,8 +323,10 @@ export class Client {
     return `${this.config.notebookBase}/v1/sessions/${sessionId}/events`;
   }
 
+  // The control plane owns a job's output now: it is the service that collects it from
+  // the provider, so streaming it from anywhere else means a second copy that can drift.
   jobLogsPath(jobId: string): string {
-    return `${this.config.telemetryBase}/v1/jobs/${encodeURIComponent(jobId)}/logs/stream`;
+    return `${this.config.controlBase}/v1/jobs/${encodeURIComponent(jobId)}/logs?follow=true`;
   }
 
   sessionHeaders(ticket: string): Record<string, string> {

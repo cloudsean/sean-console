@@ -46,6 +46,10 @@ Build-time configuration (Vite inlines these, so they are per-build):
 | `VITE_SEAN_TOKEN` | Sent as `Authorization: Bearer …` when set |
 | `VITE_SEAN_CONTROL_BASE` / `_TELEMETRY_BASE` / `_NOTEBOOK_BASE` | Override the path prefixes |
 
+A job's output is read from the control plane (`/api/v1/jobs/{id}/logs?follow=true`), which
+is the service that collects it from the provider; the telemetry gateway carries metrics.
+Reading logs from both would be two copies of one truth.
+
 ## Verification
 
 ```bash

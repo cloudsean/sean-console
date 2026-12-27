@@ -150,7 +150,7 @@ test("closeSession deletes the session", async () => {
 });
 
 test("jobLogsPath encodes the job id", () => {
-  assert.equal(client().jobLogsPath("job/1"), "http://telemetry.test/v1/jobs/job%2F1/logs/stream");
+  assert.equal(client().jobLogsPath("job/1"), "http://control.test/v1/jobs/job%2F1/logs?follow=true");
 });
 
 test("notebook session creation carries the owner and execute carries the ticket", async () => {
