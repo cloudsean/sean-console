@@ -64,5 +64,5 @@ point at them. Assertions, all made through the console's own origin:
 | Dataset upload/import/download | not implemented; belongs to `sean-storage` |
 | Admin account drain | `e2e_console.sh`: `PATCH state drains the account` |
 | Permissions | `e2e_console.sh`: a cell without a ticket is refused |
-| Accessibility | semantic tables, labelled inputs, `aria-current` on nav; no automated audit yet |
-| Large table virtualization | not implemented; `recharts` and tables render whole pages today |
+| Accessibility | Cloudscape tables, forms and navigation carry the semantics and the labels; status keeps its word beside its colour; no automated audit yet |
+| Large table virtualization | not implemented; Cloudscape tables and the `BarChart` render whole pages today |

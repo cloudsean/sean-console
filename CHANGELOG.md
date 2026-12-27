@@ -5,6 +5,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The interface is [Cloudscape](https://cloudscape.design). `@cloudscape-design/components`
+  3.0.1442 and its visual refresh stylesheet replace the bespoke Supabase-derived
+  stylesheet: `AppLayout` and `SideNavigation` carry the chrome, `ContentLayout` frames a
+  page, and `Container`, `Table`, `Form`, `StatusIndicator`, `Alert`, `Flashbar`, `Tabs`,
+  `CopyToClipboard` and `BarChart` carry the content. Page titles, column headers, button
+  labels and endpoints are unchanged.
+- `docs/design.md` is a Cloudscape spec: a component map, the two tokens the console still
+  owns (the self-hosted families and the code surfaces), and the two surfaces Cloudscape
+  has no component for — kernel output and the CodeMirror cell. `src/styles.css` drops from
+  876 lines to a single token block and the editor's rules.
+- `scripts/check_design.py` enforces the new contract instead of the old one: a page that
+  renders no Cloudscape component, an import of a library Cloudscape replaced, a `.awsui-*`
+  override, a raw colour or pixel radius outside the token block, a dark colour scheme, or
+  the global stylesheet missing from `main.tsx` fails the build.
+- Tables gained the states Cloudscape asks for: `loading` with `loadingText` while a
+  service is being read, and an `empty` sentence that says what to do next. A refusal is
+  now an `Alert` in the page and seeded data is a `Flashbar` in the app layout, so the
+  `demo data` label follows an operator across pages instead of living in one sidebar.
+- The notebook cell is CodeMirror inside a Cloudscape `Container`, rendered in the light
+  theme rather than `oneDark`, with its border, radius and family from the token block.
+- `scripts/smoke.sh` checks the token block's new face (`--font-mono`) because `--accent`
+  is Cloudscape's now.
+
+### Removed
+
+- `lucide-react`, `recharts`, `motion` and `@codemirror/theme-one-dark`. Cloudscape ships
+  the icons, the chart and the motion, so the bundle carries one visual language instead of
+  two. Cloudscape is its own chunk in `vite.config.ts`; the editor chunk is still lazy.
+
 ### Added
 
 - Serving page: runtimes `tgi`, `tei` and `llamacpp` in the picker, `cpu` in the GPU picker

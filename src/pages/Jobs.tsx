@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { ListFilter, Radio } from "lucide-react";
+import Alert from "@cloudscape-design/components/alert";
+import Box from "@cloudscape-design/components/box";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import Header from "@cloudscape-design/components/header";
+import Grid from "@cloudscape-design/components/grid";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
+import Table from "@cloudscape-design/components/table";
 import type { Client } from "../api/client";
 import { demoJobs, demoLogs } from "../api/demo";
 import type { Job, LogEvent } from "../api/types";
@@ -23,11 +30,13 @@ export function Jobs({ client, onDemo }: { client: Client; onDemo: (source: stri
   const [logs, setLogs] = useState<LogEvent[]>([]);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     void client.listJobs().then((result) => {
       if (cancelled) return;
+      setLoading(false);
       if (result.ok && result.data) {
         setJobs(result.data.items);
         const first = result.data.items[0];
@@ -71,75 +80,116 @@ export function Jobs({ client, onDemo }: { client: Client; onDemo: (source: stri
   const current = useMemo(() => jobs.find((job) => job.id === selected), [jobs, selected]);
 
   return (
-    <>
-      <PageHeader
-        title="Training"
-        subtitle="Every job the control plane owns, its generation, and the logs its worker published"
-        actions={
-          <span className={`pill ${live ? "pill--ok" : "pill--muted"}`}>
-            <Radio size={12} aria-hidden /> {live ? "streaming" : "idle"}
-          </span>
-        }
-      />
-      <div className="grid grid--wide">
-        <section className="card card--table">
-          <header className="card__head">
-            <span className="card__label">Jobs</span>
-            <ListFilter size={16} aria-hidden className="card__icon" />
-          </header>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Job</th>
-                <th scope="col">State</th>
-                <th scope="col">GPU</th>
-                <th scope="col">Attempt</th>
-                <th scope="col">Reconciled</th>
-                <th scope="col">Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.map((job) => (
-                <tr
-                  key={job.id}
-                  className={job.id === selected ? "table__row table__row--selected" : "table__row"}
-                  onClick={() => setSelected(job.id)}
-                  tabIndex={0}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") setSelected(job.id);
-                  }}
-                >
-                  <td>
-                    <p className="table__title">{job.name}</p>
-                    <p className="muted small mono">{job.id}</p>
-                  </td>
-                  <td><StatusPill state={job.state} /></td>
-                  <td className="mono small">{gpuOf(job)}</td>
-                  <td className="mono small">
-                    {job.current_attempt_id ?? "—"}
-                    <span className="muted"> · epoch {job.fencing_epoch}</span>
-                  </td>
-                  <td className="mono small">
-                    {job.observed_generation} / {job.generation}
-                    {job.generation > job.observed_generation ? <span className="pill pill--warn pill--tiny">queued</span> : null}
-                  </td>
-                  <td className="muted small">{relative(job.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {jobs.length === 0 ? <EmptyState title="No jobs" hint="Submit one with `sean run job.yaml`." /> : null}
-          {error ? <p className="alert">control plane: {error}</p> : null}
-        </section>
+    <ContentLayout
+      header={
+        <PageHeader
+          title="Training"
+          subtitle="Every job the control plane owns, its generation, and the logs its worker published"
+          actions={<StatusIndicator type={live ? "success" : "stopped"}>{live ? "streaming" : "idle"}</StatusIndicator>}
+        />
+      }
+    >
+      <SpaceBetween size="l">
+        {error ? (
+          <Alert type="error" header="The control plane did not answer">
+            {error}
+          </Alert>
+        ) : null}
 
-        <motion.section className="card" layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-          <header className="card__head">
-            <span className="card__label">{current ? `${current.name} · logs` : "Logs"}</span>
-            {current ? <span className="muted small mono">{current.id}</span> : null}
-          </header>
-          <EventList events={logs.slice(-40)} empty="Pick a job to follow its log" />
-        </motion.section>
-      </div>
-    </>
+        <Grid gridDefinition={[{ colspan: 7 }, { colspan: 5 }]}>
+          <Table
+            selectionType="single"
+            selectedItems={current ? [current] : []}
+            onSelectionChange={({ detail }) => setSelected(detail.selectedItems[0]?.id ?? null)}
+            trackBy="id"
+            items={jobs}
+            loading={loading}
+            loadingText="Reading the jobs"
+            stripedRows
+            header={
+              <Header variant="h2" counter={`(${jobs.length})`} description="pick a row to follow its log">
+                Jobs
+              </Header>
+            }
+            columnDefinitions={[
+              {
+                id: "job",
+                header: "Job",
+                cell: (job: Job) => (
+                  <Box>
+                    <Box variant="strong">{job.name}</Box>
+                    <Box color="text-body-secondary" fontSize="body-s" className="sean-mono">
+                      {job.id}
+                    </Box>
+                  </Box>
+                ),
+              },
+              {
+                id: "state",
+                header: "State",
+                width: 130,
+                cell: (job: Job) => <StatusPill state={job.state} />,
+              },
+              {
+                id: "gpu",
+                header: "GPU",
+                width: 120,
+                cell: (job: Job) => <span className="sean-mono">{gpuOf(job)}</span>,
+              },
+              {
+                id: "attempt",
+                header: "Attempt",
+                width: 150,
+                cell: (job: Job) => (
+                  <span className="sean-mono">
+                    {job.current_attempt_id ?? "—"} · epoch {job.fencing_epoch}
+                  </span>
+                ),
+              },
+              {
+                id: "reconciled",
+                header: "Reconciled",
+                width: 140,
+                cell: (job: Job) => (
+                  <span className="sean-mono">
+                    {job.observed_generation} / {job.generation}
+                    {job.generation > job.observed_generation ? (
+                      <Box display="inline" margin={{ left: "xs" }}>
+                        <StatusIndicator type="pending">queued</StatusIndicator>
+                      </Box>
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                id: "updated",
+                header: "Updated",
+                width: 120,
+                cell: (job: Job) => (
+                  <Box color="text-body-secondary" fontSize="body-s">
+                    {relative(job.updated_at)}
+                  </Box>
+                ),
+              },
+            ]}
+            empty={<EmptyState title="No jobs" hint="Submit one with `sean run job.yaml`." />}
+          />
+
+          <Container
+            header={
+              <Header
+                variant="h2"
+                description={current ? current.id : "select a job"}
+                actions={<StatusIndicator type={live ? "success" : "stopped"}>{live ? "streaming" : "idle"}</StatusIndicator>}
+              >
+                {current ? `${current.name} · logs` : "Logs"}
+              </Header>
+            }
+          >
+            <EventList events={logs.slice(-40)} empty="Pick a job to follow its log" />
+          </Container>
+        </Grid>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }

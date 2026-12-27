@@ -1,28 +1,39 @@
-import { motion } from "motion/react";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
 import type { JobState } from "../api/types";
 
-const TONE: Record<JobState, { label: string; className: string }> = {
-  submitted: { label: "Submitted", className: "pill pill--muted" },
-  queued: { label: "Queued", className: "pill pill--muted" },
-  preparing: { label: "Preparing", className: "pill pill--info" },
-  starting: { label: "Starting", className: "pill pill--info" },
-  running: { label: "Running", className: "pill pill--ok" },
-  checkpointing: { label: "Checkpointing", className: "pill pill--info" },
-  migrating: { label: "Migrating", className: "pill pill--info" },
-  recovering: { label: "Recovering", className: "pill pill--warn" },
-  paused: { label: "Paused", className: "pill pill--warn" },
-  finalizing: { label: "Finalizing", className: "pill pill--info" },
-  completed: { label: "Completed", className: "pill pill--ok" },
-  failed: { label: "Failed", className: "pill pill--bad" },
-  cancelled: { label: "Cancelled", className: "pill pill--muted" },
+type Tone =
+  | "success"
+  | "error"
+  | "warning"
+  | "info"
+  | "stopped"
+  | "pending"
+  | "in-progress"
+  | "not-started";
+
+/**
+ * A job state as Cloudscape's status indicator.
+ *
+ * Status is never carried by colour alone: every tone keeps its word, which is what
+ * `docs/design.md` asks for and what the tables below rely on.
+ */
+const TONE: Record<JobState, { label: string; type: Tone }> = {
+  submitted: { label: "Submitted", type: "not-started" },
+  queued: { label: "Queued", type: "pending" },
+  preparing: { label: "Preparing", type: "in-progress" },
+  starting: { label: "Starting", type: "in-progress" },
+  running: { label: "Running", type: "success" },
+  checkpointing: { label: "Checkpointing", type: "in-progress" },
+  migrating: { label: "Migrating", type: "in-progress" },
+  recovering: { label: "Recovering", type: "warning" },
+  paused: { label: "Paused", type: "warning" },
+  finalizing: { label: "Finalizing", type: "in-progress" },
+  completed: { label: "Completed", type: "success" },
+  failed: { label: "Failed", type: "error" },
+  cancelled: { label: "Cancelled", type: "stopped" },
 };
 
 export function StatusPill({ state }: { state: JobState }) {
-  const tone = TONE[state] ?? { label: state, className: "pill pill--muted" };
-  return (
-    <motion.span className={tone.className} layout initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 30 }}>
-      <span className="pill__dot" aria-hidden />
-      {tone.label}
-    </motion.span>
-  );
+  const tone = TONE[state] ?? { label: state, type: "pending" as Tone };
+  return <StatusIndicator type={tone.type}>{tone.label}</StatusIndicator>;
 }

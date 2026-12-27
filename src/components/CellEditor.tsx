@@ -1,6 +1,10 @@
 /**
  * CodeMirror 6 bound to a React value.
  *
+ * The editor is the one surface Cloudscape has no component for, so it sits inside a
+ * Cloudscape container and takes its border, radius and monospaced face from the
+ * tokens in `src/styles.css` rather than a bundled dark theme.
+ *
  * The editor owns its own document while it has focus, so the component pushes the
  * value in only when it actually differs; replacing the state on every keystroke would
  * move the cursor and break IME composition. Running a cell is a keymap binding here so
@@ -12,7 +16,6 @@ import { basicSetup } from "codemirror";
 import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { python } from "@codemirror/lang-python";
-import { oneDark } from "@codemirror/theme-one-dark";
 
 interface Props {
   value: string;
@@ -39,7 +42,6 @@ export function CellEditor({ value, onChange, onRun, label, readOnly = false }: 
       extensions: [
         basicSetup,
         python(),
-        oneDark,
         EditorView.lineWrapping,
         EditorState.readOnly.of(readOnly),
         Prec.highest(
@@ -82,5 +84,5 @@ export function CellEditor({ value, onChange, onRun, label, readOnly = false }: 
     current.dispatch({ changes: { from: 0, to: text.length, insert: value } });
   }, [value]);
 
-  return <div className="cell__editor" ref={host} />;
+  return <div className="sean-cell-editor" ref={host} />;
 }
