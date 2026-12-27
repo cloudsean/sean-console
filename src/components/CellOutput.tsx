@@ -4,8 +4,12 @@
  * A notebook output is untrusted: the kernel can return anything the user's code
  * produced. It is shown as text and never as HTML, so an `<img onerror=...>` inside a
  * `print` cannot reach the console's origin or its build-time token.
+ *
+ * Cloudscape supplies the surrounding layout; the output itself stays a `<pre>` in the
+ * monospaced token so a kernel that returns markup is still read as characters.
  */
 
+import Box from "@cloudscape-design/components/box";
 import type { CellOutput as Output } from "../notebook/model";
 
 function text(output: Output): string {
@@ -21,14 +25,18 @@ function text(output: Output): string {
 
 export function CellOutputView({ outputs, truncated, error }: { outputs: Output[]; truncated: boolean; error?: string }) {
   if (outputs.length === 0 && !error) {
-    return <p className="muted small cell__idle">no output</p>;
+    return (
+      <Box color="text-body-secondary" fontSize="body-s">
+        no output
+      </Box>
+    );
   }
   return (
-    <div className="cell__output">
+    <div>
       {outputs.map((output, index) => {
         if (output.kind === "error") {
           return (
-            <pre key={index} className="cell__text cell__text--error">
+            <pre key={index} className="sean-code sean-code--error">
               {output.ename ? `${output.ename}: ` : ""}
               {output.evalue ?? ""}
               {output.traceback && output.traceback.length > 0 ? `\n${output.traceback.join("\n")}` : ""}
@@ -37,13 +45,21 @@ export function CellOutputView({ outputs, truncated, error }: { outputs: Output[
         }
         const isErr = output.kind === "stream" && output.name === "stderr";
         return (
-          <pre key={index} className={`cell__text ${isErr ? "cell__text--warn" : ""}`}>
+          <pre key={index} className={isErr ? "sean-code sean-code--warn" : "sean-code"}>
             {text(output)}
           </pre>
         );
       })}
-      {truncated ? <p className="muted small">output truncated by the kernel's byte cap</p> : null}
-      {error ? <p className="alert cell__alert">{error}</p> : null}
+      {truncated ? (
+        <Box color="text-body-secondary" fontSize="body-s">
+          output truncated by the kernel&apos;s byte cap
+        </Box>
+      ) : null}
+      {error ? (
+        <Box color="text-status-error" fontSize="body-s">
+          {error}
+        </Box>
+      ) : null}
     </div>
   );
 }

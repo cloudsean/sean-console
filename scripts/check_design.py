@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Fail when the stylesheet stops speaking in tokens.
+"""Fail when the console stops being a Cloudscape console.
 
-`docs/design.md` is the design source of truth and `skills/design-system/SKILL.md` is the
-rule that says so. A rule that hardcodes a colour, a radius or a font opts out of both
-silently, which is why this is a check and not a paragraph in a README.
+`docs/design.md` names Cloudscape as the design system and `skills/design-system/SKILL.md`
+is the rule that says so. A page that reaches for another component library, an icon set
+or a one-off stylesheet opts out of both silently, which is why this is a check and not a
+paragraph in a README.
 
 What it refuses:
 
-* a colour literal (`#hex`, `rgb(`, `hsl(`, named colour) outside the `:root` token block;
-* a `border-radius` in pixels, or a `font-family`/`font-size` that is not a token;
-* a missing state on the interactive primitives (hover, focus-visible, disabled);
-* a token in the spec that the stylesheet does not define;
+* a page or component that does not render Cloudscape components;
+* an import of the libraries Cloudscape replaced (icons, charts, animation, a bundled
+  editor theme);
+* the global stylesheet missing from `main.tsx`, or a light page rendered under a dark
+  colour scheme;
+* a colour literal, a pixel radius or a font stack outside the token block in
+  `styles.css`, and any attempt to restyle Cloudscape's own `.awsui-*` internals;
 * a typeface fetched from someone else's server, or an @font-face whose file is missing.
 """
 
@@ -26,27 +30,29 @@ STYLES = ROOT / "src" / "styles.css"
 FONTS = ROOT / "src" / "fonts.css"
 FONT_DIR = ROOT / "public" / "fonts"
 INDEX = ROOT / "index.html"
-FONT_FAMILIES = ("Manrope", "Inter", "Source Code Pro")
-EXTERNAL_FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com", "use.typekit.net")
+MAIN = ROOT / "src" / "main.tsx"
 SPEC = ROOT / "docs" / "design.md"
 SKILL = ROOT / "skills" / "design-system" / "SKILL.md"
+UI_DIRS = (ROOT / "src" / "pages", ROOT / "src" / "components")
 
-COLOUR_TOKENS = (
-    "primary",
-    "secondary",
-    "accent",
-    "background",
-    "surface",
-    "surface-dim",
-    "on-surface",
-    "on-surface-muted",
-    "on-primary",
-    "outline",
-    "divider",
-    "error",
+FONT_FAMILIES = ("Inter", "Source Code Pro")
+FONT_TOKENS = ("--font-heading", "--font-body", "--font-mono")
+SPACE_TOKENS = ("xs", "sm", "md", "lg", "xl", "2xl")
+CLOUDSCAPE_SPECIFIER = "@cloudscape-design/components"
+GLOBAL_STYLES_SPECIFIER = "@cloudscape-design/global-styles"
+
+# The editor is the one surface Cloudscape has no component for: CodeMirror is mounted
+# directly, so it is allowed to render without a Cloudscape component of its own.
+NO_CLOUDSCAPE_COMPONENT = {"CellEditor.tsx"}
+
+FORBIDDEN_IMPORTS = (
+    "lucide-react",
+    "recharts",
+    "motion/react",
+    "@codemirror/theme-one-dark",
 )
-RADIUS_TOKENS = ("sm", "md", "lg", "xl", "full")
-SPACING_TOKENS = ("xs", "sm", "md", "lg", "xl", "2xl")
+
+EXTERNAL_FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com", "use.typekit.net")
 
 COLOUR_LITERAL = re.compile(r"(#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|(?<![\w-])(?:white|black)(?![\w-]))")
 
@@ -65,15 +71,11 @@ def main() -> int:
     css = STYLES.read_text()
     block, rest = token_block(css)
 
-    for name in COLOUR_TOKENS:
+    for name in FONT_TOKENS:
         checks += 1
-        if f"--color-{name}:" not in block:
-            failures.append(f"styles.css: missing token --color-{name}")
-    for name in RADIUS_TOKENS:
-        checks += 1
-        if f"--rounded-{name}:" not in block:
-            failures.append(f"styles.css: missing token --rounded-{name}")
-    for name in SPACING_TOKENS:
+        if f"{name}:" not in block:
+            failures.append(f"styles.css: missing token {name}")
+    for name in SPACE_TOKENS:
         checks += 1
         if f"--space-{name}:" not in block:
             failures.append(f"styles.css: missing token --space-{name}")
@@ -82,49 +84,63 @@ def main() -> int:
     if "prefers-reduced-motion" not in css:
         failures.append("styles.css: motion tokens must be disabled under prefers-reduced-motion")
 
-    for number, line in enumerate(rest.splitlines(), start=1):
+    for line in rest.splitlines():
         stripped = line.strip()
         if stripped.startswith("/*") or stripped.startswith("*"):
             continue
         match = COLOUR_LITERAL.search(stripped)
         if match:
-            failures.append(
-                f"styles.css: raw colour {match.group(0)!r} outside the token block: {stripped}"
-            )
-
-    checks += 1
-    for selector, states in (
-        (".btn", (":hover", ":focus-visible", ":disabled")),
-        ("input,", (":hover", ":focus-visible", ":disabled")),
-    ):
-        for state in states:
-            if f"{selector.split(',')[0]}{state}" not in css:
-                failures.append(f"styles.css: {selector.split(',')[0]}{state} is missing")
-
-    checks += 1
-    for line in rest.splitlines():
-        if "border-radius:" in line and "px" in line and "var(--rounded" not in line:
-            failures.append(f"styles.css: hardcoded radius: {line.strip()}")
+            failures.append(f"styles.css: raw colour {match.group(0)!r} outside the token block: {stripped}")
+        if "border-radius:" in line and "px" in line and "var(--" not in line:
+            failures.append(f"styles.css: hardcoded radius: {stripped}")
         if "font-family:" in line and "var(" not in line:
-            failures.append(f"styles.css: hardcoded font-family: {line.strip()}")
+            failures.append(f"styles.css: hardcoded font-family: {stripped}")
+
+    # A design system is consumed, not repainted: an app rule that targets a Cloudscape
+    # class breaks on the next visual refresh and nobody can tell which rule won.
+    checks += 1
+    for line in css.splitlines():
+        if re.search(r"\.awsui-[\w-]+", line) and "{" in line:
+            failures.append(f"styles.css: restyles Cloudscape internals: {line.strip()}")
 
     checks += 1
-    if "border-radius: var(--rounded-xl)" not in css:
-        failures.append("styles.css: cards must use var(--rounded-xl)")
-    if "border-radius: var(--rounded-lg)" not in css:
-        failures.append("styles.css: the primary button must use var(--rounded-lg)")
-    if "border-radius: var(--rounded-md)" not in css:
-        failures.append("styles.css: inputs and secondary buttons must use var(--rounded-md)")
+    if GLOBAL_STYLES_SPECIFIER not in MAIN.read_text():
+        failures.append("main.tsx: does not import @cloudscape-design/global-styles")
+
+    index = INDEX.read_text()
+    checks += 1
+    if "<title>Sean Console</title>" not in index:
+        failures.append("index.html: lost the console title")
+    checks += 1
+    if 'id="root"' not in index:
+        failures.append("index.html: lost the mount point main.tsx renders into")
+    checks += 1
+    if 'content="light"' not in index:
+        failures.append("index.html: the console renders Cloudscape's light theme, so colour-scheme must be light")
+
+    sources = sorted(
+        path for directory in UI_DIRS for path in directory.glob("*.tsx")
+    )
+    checks += 1
+    if not sources:
+        failures.append("src/pages and src/components hold no UI")
+    for path in sources:
+        text = path.read_text()
+        rel = path.relative_to(ROOT)
+        checks += 1
+        if path.name not in NO_CLOUDSCAPE_COMPONENT and CLOUDSCAPE_SPECIFIER not in text:
+            failures.append(f"{rel}: renders no Cloudscape component")
+        for specifier in FORBIDDEN_IMPORTS:
+            if f'"{specifier}"' in text:
+                failures.append(f"{rel}: imports {specifier}, which Cloudscape replaced")
 
     checks += 1
     if not SPEC.exists():
         failures.append("docs/design.md is missing: the skill has no source of truth")
     else:
         spec = SPEC.read_text()
-        for name in COLOUR_TOKENS:
-            key = "surface-dim" if name == "surface-dim" else name
-            if f"\n  {key}:" not in spec and f"\n  {key}: #" not in spec:
-                failures.append(f"docs/design.md: colour {key} is not in the spec")
+        if "Cloudscape" not in spec:
+            failures.append("docs/design.md: does not name Cloudscape as the design system")
 
     checks += 1
     if not SKILL.exists():
@@ -136,7 +152,7 @@ def main() -> int:
     checks += 1
     for name in FONT_FAMILIES:
         if f'"{name}"' not in block:
-            failures.append(f"styles.css: --font-* must name {name}")
+            failures.append(f"styles.css: a --font-* token must name {name}")
     checks += 1
     for source in (STYLES, FONTS, INDEX):
         if not source.exists():
@@ -156,8 +172,7 @@ def main() -> int:
             if not (ROOT / "public" / path.lstrip("/")).exists():
                 failures.append(f"src/fonts.css: {path} does not exist")
     checks += 1
-    license_file = FONT_DIR / "OFL.txt"
-    if not license_file.exists():
+    if not (FONT_DIR / "OFL.txt").exists():
         failures.append("public/fonts/OFL.txt is missing: a vendored typeface ships its license")
 
     print(json.dumps({"checks": checks, "failures": len(failures)}))

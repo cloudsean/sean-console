@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { ArrowDown, ArrowUp, Bug, CirclePlus, Eraser, FolderOpen, Play, PlayCircle, Power, RotateCcw, Rocket, Square, Trash2 } from "lucide-react";
+import Alert from "@cloudscape-design/components/alert";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import FormField from "@cloudscape-design/components/form-field";
+import Grid from "@cloudscape-design/components/grid";
+import Header from "@cloudscape-design/components/header";
+import Input from "@cloudscape-design/components/input";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
 import type { Client } from "../api/client";
 import type { StoredNotebook } from "../api/types";
 import { remoteNotebook } from "../notebook/remote.ts";
@@ -9,8 +18,16 @@ import { CellOutputView } from "../components/CellOutput";
 import { EmptyState, PageHeader } from "../components/Shell";
 import { useNotebook } from "../notebook/useNotebook";
 
-const SAMPLE = `import platform
-print("kernel", platform.python_version())`;
+const SAMPLE = `import platform\nprint("kernel", platform.python_version())`;
+
+type Tone = "success" | "error" | "warning" | "in-progress" | "not-started" | "stopped";
+
+function cellStatus(status: string): { type: Tone; text: string } {
+  if (status === "running") return { type: "in-progress", text: "running…" };
+  if (status === "ok") return { type: "success", text: "ok" };
+  if (status === "error") return { type: "error", text: "error" };
+  return { type: "not-started", text: "idle" };
+}
 
 export default function Notebooks({ client }: { client: Client }) {
   const [notebookId, setNotebookId] = useState("research");
@@ -25,10 +42,7 @@ export default function Notebooks({ client }: { client: Client }) {
   // otherwise a local draft keyed by name. The remote port is memoised because the
   // hook loads the stored document when it changes.
   const activeId = stored?.id ?? `draft:${notebookId}`;
-  const remote = useMemo(
-    () => (stored ? remoteNotebook(client, stored.id) : null),
-    [client, stored],
-  );
+  const remote = useMemo(() => (stored ? remoteNotebook(client, stored.id) : null), [client, stored]);
   const notebook = useNotebook(client, activeId, undefined, remote);
   const { doc } = notebook;
 
@@ -38,6 +52,11 @@ export default function Notebooks({ client }: { client: Client }) {
         : notebook.saved === "conflict" ? "conflict"
           : notebook.saved === "failed" ? "not saved"
             : "draft";
+
+  const savedTone: Tone =
+    notebook.saved === "saved" ? "success"
+      : notebook.saved === "conflict" || notebook.saved === "failed" ? "warning"
+        : "stopped";
 
   // A notebook is a control-plane resource: creating it gives the document a home and
   // the kernel a stable identity. A name that is already open is not an error — the
@@ -64,6 +83,7 @@ export default function Notebooks({ client }: { client: Client }) {
     setOpenError(created.error ?? "the notebook could not be created");
     setOpening(false);
   };
+
   // The hand-off: the document stops being interactive and becomes a job that keeps
   // running after the tab closes. Only a stored notebook can be trained, because the
   // job pins the revision the control plane holds.
@@ -83,139 +103,179 @@ export default function Notebooks({ client }: { client: Client }) {
   const session = notebook.session ? `session ${notebook.session.session_id.slice(0, 8)}` : "no session";
 
   return (
-    <>
-      <PageHeader
-        title="Notebooks"
-        subtitle="Cells run on one live kernel; the document is saved on the control plane"
-        actions={
-          <>
-            <span className={`pill ${notebook.session ? "pill--ok" : "pill--muted"}`}>{session}</span>
-            <span
-              className={`pill ${notebook.saved === "saved" ? "pill--ok" : notebook.saved === "conflict" || notebook.saved === "failed" ? "pill--warn" : "pill--muted"}`}
-              title={notebook.saveError ?? undefined}
-            >
-              {saved}
-              {stored ? ` · r${stored.revision}` : ""}
-            </span>
-          </>
-        }
-      />
-
-      <section className="card notebook__bar">
-        <div className="row row--gap">
-          <label className="field notebook__name">
-            <span className="muted small">notebook</span>
-            <input
-              value={notebookId}
-              onChange={(event) => setNotebookId(event.target.value)}
-              spellCheck={false}
-            />
-          </label>
-          <button type="button" className="btn" onClick={() => void openStored()} disabled={opening}>
-            <FolderOpen size={14} aria-hidden /> {opening ? "opening…" : stored ? "reopen" : "open on cloud"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void trainOnCloud()}
-            disabled={!stored || training}
-            title={stored ? "Submit a training job from this notebook" : "open the notebook on the cloud first"}
-          >
-            <Rocket size={14} aria-hidden /> {training ? "submitting…" : "train"}
-          </button>
-          <button type="button" className="btn btn--primary" onClick={() => void notebook.runAll()} disabled={notebook.running || notebook.connecting}>
-            <PlayCircle size={14} aria-hidden /> run all
-          </button>
-          <button type="button" className="btn" onClick={() => void notebook.interrupt()} disabled={!notebook.session}>
-            <Square size={14} aria-hidden /> interrupt
-          </button>
-          <button type="button" className="btn" onClick={() => void notebook.restart()} disabled={!notebook.session || notebook.running}>
-            <RotateCcw size={14} aria-hidden /> restart kernel
-          </button>
-          <button type="button" className="btn" onClick={() => notebook.clear()}>
-            <Eraser size={14} aria-hidden /> clear outputs
-          </button>
-          <button type="button" className="btn" onClick={() => void notebook.disconnect()} disabled={!notebook.session}>
-            <Power size={14} aria-hidden /> close session
-          </button>
-        </div>
-        {notebook.error ? (
-          <p className="alert">
-            <Bug size={14} aria-hidden /> {notebook.error}
-          </p>
-        ) : null}
-        {openError ? (
-          <p className="alert">
-            <Bug size={14} aria-hidden /> {openError}
-          </p>
-        ) : null}
-        {trainError ? (
-          <p className="alert">
-            <Bug size={14} aria-hidden /> {trainError}
-          </p>
-        ) : null}
-        {trained ? (
-          <p className="muted small" role="status">
-            {trained.reused ? "an existing job was reused" : "job submitted"}: <span className="mono">{trained.jobId}</span>{" "}
-            ({trained.name}) — follow it on the Training page.
-          </p>
-        ) : null}
-        <p className="muted small">Shift-Enter runs the cell you are in. A session is created on the first run.</p>
-      </section>
-
-      {doc.cells.length === 0 ? (
-        <EmptyState title="No cells" hint="Add one to start." />
-      ) : (
-        <ol className="cells">
-          {doc.cells.map((cell, index) => (
-            <motion.li key={cell.id} className={`cell cell--${cell.status}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="cell__gutter">
-                <button type="button" className="btn btn--tiny btn--icon" onClick={() => void notebook.run(cell.id)} disabled={notebook.running} title="Run this cell (Shift-Enter)">
-                  <Play size={12} aria-hidden />
-                </button>
-                <span className="cell__count mono small">{cell.execution_count ?? "·"}</span>
-              </div>
-              <div className="cell__body">
-                <CellEditor
-                  value={cell.source}
-                  onChange={(source) => notebook.edit(cell.id, source)}
-                  onRun={() => void notebook.run(cell.id)}
-                  label={`cell ${index + 1}`}
+    <ContentLayout
+      header={
+        <PageHeader
+          title="Notebooks"
+          subtitle="Cells run on one live kernel; the document is saved on the control plane"
+          actions={
+            <SpaceBetween direction="horizontal" size="m">
+              <StatusIndicator type={notebook.session ? "success" : "stopped"}>{session}</StatusIndicator>
+              <StatusIndicator type={savedTone}>
+                {saved}
+                {stored ? ` · r${stored.revision}` : ""}
+              </StatusIndicator>
+            </SpaceBetween>
+          }
+        />
+      }
+    >
+      <SpaceBetween size="l">
+        <Container
+          header={
+            <Header variant="h2" description="Shift-Enter runs the cell you are in. A session is created on the first run.">
+              Kernel and document
+            </Header>
+          }
+        >
+          <SpaceBetween size="m">
+            <Grid gridDefinition={[{ colspan: 5 }, { colspan: 7 }]}>
+              <FormField label="notebook">
+                <Input
+                  value={notebookId}
+                  onChange={({ detail }) => setNotebookId(detail.value)}
+                  autoComplete={false}
                 />
-                <CellOutputView outputs={cell.outputs} truncated={cell.truncated} error={cell.error} />
-                <div className="cell__actions">
-                  <span className="muted small">
-                    {cell.status === "running" ? "running…" : cell.status === "ok" ? `ok${cell.duration_seconds !== null ? ` · ${cell.duration_seconds.toFixed(2)}s` : ""}` : cell.status === "error" ? "error" : "idle"}
-                  </span>
-                  <div className="row row--tight">
-                    <button type="button" className="btn btn--tiny" onClick={() => notebook.add(cell.id)} title="Add a cell below">
-                      <CirclePlus size={12} aria-hidden /> below
-                    </button>
-                    <button type="button" className="btn btn--tiny" onClick={() => notebook.move(cell.id, -1)} disabled={index === 0} title="Move up">
-                      <ArrowUp size={12} aria-hidden />
-                    </button>
-                    <button type="button" className="btn btn--tiny" onClick={() => notebook.move(cell.id, 1)} disabled={index === doc.cells.length - 1} title="Move down">
-                      <ArrowDown size={12} aria-hidden />
-                    </button>
-                    <button type="button" className="btn btn--tiny" onClick={() => notebook.remove(cell.id)} title="Delete this cell">
-                      <Trash2 size={12} aria-hidden />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </motion.li>
-          ))}
-        </ol>
-      )}
+              </FormField>
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button iconName="folder-open" disabled={opening} onClick={() => void openStored()}>
+                  {opening ? "opening…" : stored ? "reopen" : "open on cloud"}
+                </Button>
+                <Button iconName="upload" disabled={!stored || training} onClick={() => void trainOnCloud()}>
+                  {training ? "submitting…" : "train"}
+                </Button>
+              </SpaceBetween>
+            </Grid>
 
-      <div className="row row--gap">
-        <button type="button" className="btn" onClick={() => notebook.add(null)}>
-          <CirclePlus size={14} aria-hidden /> add cell
-        </button>
-        <button type="button" className="btn" onClick={() => notebook.edit(doc.cells[0]?.id ?? "", SAMPLE)} disabled={doc.cells.length === 0}>
-          insert sample
-        </button>
-      </div>
-    </>
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button
+                variant="primary"
+                iconName="play"
+                disabled={notebook.running || notebook.connecting}
+                onClick={() => void notebook.runAll()}
+              >
+                run all
+              </Button>
+              <Button iconName="stop-circle" disabled={!notebook.session} onClick={() => void notebook.interrupt()}>
+                interrupt
+              </Button>
+              <Button
+                iconName="refresh"
+                disabled={!notebook.session || notebook.running}
+                onClick={() => void notebook.restart()}
+              >
+                restart kernel
+              </Button>
+              <Button iconName="delete-marker" onClick={() => notebook.clear()}>
+                clear outputs
+              </Button>
+              <Button iconName="sign-out" disabled={!notebook.session} onClick={() => void notebook.disconnect()}>
+                close session
+              </Button>
+            </SpaceBetween>
+
+            {notebook.error ? <Alert type="error">{notebook.error}</Alert> : null}
+            {openError ? <Alert type="error">{openError}</Alert> : null}
+            {trainError ? <Alert type="error">{trainError}</Alert> : null}
+            {trained ? (
+              <Alert type="success" header={trained.reused ? "an existing job was reused" : "job submitted"}>
+                <Box variant="code" display="inline">
+                  {trained.jobId}
+                </Box>{" "}
+                ({trained.name}) — follow it on the Training page.
+              </Alert>
+            ) : null}
+          </SpaceBetween>
+        </Container>
+
+        {doc.cells.length === 0 ? (
+          <EmptyState title="No cells" hint="Add one to start." />
+        ) : (
+          <ol className="sean-cells">
+            {doc.cells.map((cell, index) => {
+              const status = cellStatus(cell.status);
+              return (
+                <li key={cell.id}>
+                  <Container
+                    header={
+                      <Header
+                        variant="h3"
+                        counter={cell.execution_count === null ? "" : `[${cell.execution_count}]`}
+                        actions={
+                          <Button
+                            variant="icon"
+                            iconName="play"
+                            ariaLabel={`Run cell ${index + 1} (Shift-Enter)`}
+                            disabled={notebook.running}
+                            onClick={() => void notebook.run(cell.id)}
+                          />
+                        }
+                      >
+                        cell {index + 1}
+                      </Header>
+                    }
+                    footer={
+                      <SpaceBetween direction="horizontal" size="xs">
+                        <StatusIndicator type={status.type}>
+                          {status.text}
+                          {cell.status === "ok" && cell.duration_seconds !== null
+                            ? ` · ${cell.duration_seconds.toFixed(2)}s`
+                            : ""}
+                        </StatusIndicator>
+                        <Button variant="inline-icon" iconName="add-plus" ariaLabel="Add a cell below" onClick={() => notebook.add(cell.id)}>
+                          below
+                        </Button>
+                        <Button
+                          variant="inline-icon"
+                          iconName="caret-up"
+                          ariaLabel="Move up"
+                          disabled={index === 0}
+                          onClick={() => notebook.move(cell.id, -1)}
+                        />
+                        <Button
+                          variant="inline-icon"
+                          iconName="caret-down"
+                          ariaLabel="Move down"
+                          disabled={index === doc.cells.length - 1}
+                          onClick={() => notebook.move(cell.id, 1)}
+                        />
+                        <Button
+                          variant="inline-icon"
+                          iconName="remove"
+                          ariaLabel="Delete this cell"
+                          onClick={() => notebook.remove(cell.id)}
+                        />
+                      </SpaceBetween>
+                    }
+                  >
+                    <SpaceBetween size="s">
+                      <CellEditor
+                        value={cell.source}
+                        onChange={(source) => notebook.edit(cell.id, source)}
+                        onRun={() => void notebook.run(cell.id)}
+                        label={`cell ${index + 1}`}
+                      />
+                      <CellOutputView outputs={cell.outputs} truncated={cell.truncated} error={cell.error} />
+                    </SpaceBetween>
+                  </Container>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <SpaceBetween direction="horizontal" size="xs">
+          <Button iconName="add-plus" onClick={() => notebook.add(null)}>
+            add cell
+          </Button>
+          <Button
+            disabled={doc.cells.length === 0}
+            onClick={() => notebook.edit(doc.cells[0]?.id ?? "", SAMPLE)}
+          >
+            insert sample
+          </Button>
+        </SpaceBetween>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }

@@ -50,7 +50,7 @@ check "references the bundle" "${BASE}/" '/assets/index-'
 ASSET="$(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' "${ROOT}/dist/index.html" | head -n1)"
 check "serves the bundle" "${BASE}${ASSET}" 'Cloud overview'
 CSS="$(grep -o '/assets/index-[A-Za-z0-9_-]*\.css' "${ROOT}/dist/index.html" | head -n1)"
-check "serves the stylesheet" "${BASE}${CSS}" '--accent'
+check "serves the stylesheet" "${BASE}${CSS}" '--font-mono'
 
 if [[ "${FAILURES}" -ne 0 ]]; then
   echo "${FAILURES} smoke check(s) failed" >&2

@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Activity, Ban, CirclePlus, PowerOff, ShieldCheck, Wallet } from "lucide-react";
+import Alert from "@cloudscape-design/components/alert";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import ColumnLayout from "@cloudscape-design/components/column-layout";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import Form from "@cloudscape-design/components/form";
+import FormField from "@cloudscape-design/components/form-field";
+import Header from "@cloudscape-design/components/header";
+import Input from "@cloudscape-design/components/input";
+import Link from "@cloudscape-design/components/link";
+import Select from "@cloudscape-design/components/select";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
+import Tabs from "@cloudscape-design/components/tabs";
+import Table from "@cloudscape-design/components/table";
 import type { Client } from "../api/client";
 import { demoAccounts } from "../api/demo";
 import type { AccountCheck, AccountState, AccountsList, LoginFlow, ProviderAccount } from "../api/types";
@@ -27,11 +41,11 @@ function omitCheck(checked: AccountCheck): ProviderAccount {
   return account;
 }
 
-function tone(state: AccountState): string {
-  if (state === "active") return "pill--ok";
-  if (state === "draining" || state === "standby") return "pill--warn";
-  if (state === "disabled" || state === "unavailable") return "pill--bad";
-  return "pill--muted";
+function tone(state: AccountState): "success" | "warning" | "error" | "stopped" | "pending" {
+  if (state === "active") return "success";
+  if (state === "draining" || state === "standby") return "warning";
+  if (state === "disabled" || state === "unavailable") return "error";
+  return "stopped";
 }
 
 export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: string) => void }) {
@@ -244,296 +258,359 @@ export function Accounts({ client, onDemo }: { client: Client; onDemo: (source: 
   const outOfCluster = list.items.filter((account) => account.state === "disabled" || account.state === "unavailable");
   const refusing = countOf("draining") + countOf("disabled") + countOf("unavailable");
 
+  const targetOption = list.items.find((item) => item.id === target) ?? list.items[0];
+
   return (
-    <>
-      <PageHeader
-        title="Compute accounts"
-        subtitle="Register every Modal workspace here, then let the scheduler pick between them"
-        actions={
-          <>
-            {demo ? <span className="pill pill--warn">seeded data</span> : <span className="pill pill--ok">live</span>}
-            <button
-              type="button"
-              className="btn btn--tiny"
-              disabled={demo || checking}
-              onClick={() => void checkEveryAccount()}
-              title="Ask the provider about every account; a broken one leaves the cluster"
-            >
-              <Activity size={14} aria-hidden /> {checking ? "checking" : "check all"}
-            </button>
-          </>
-        }
-      />
-
-      {outOfCluster.length > 0 ? (
-        <p className="alert">
-          {outOfCluster.length} account{outOfCluster.length === 1 ? "" : "s"} out of the cluster:{" "}
-          {outOfCluster.map((account) => account.display_name).join(", ")}. The scheduler no longer places work
-          there. Check them to bring one back.
-        </p>
-      ) : null}
-
-      <section className="metrics">
-        <MetricCard label="Accounts" value={list.items.length} icon={ShieldCheck} hint={`${countOf("active")} active`} />
-        <MetricCard label="Allocated on active" value={allocated} format={money} icon={Wallet} hint="operator allocation" />
-        <MetricCard label="Refusing work" value={refusing} icon={Ban} accent="warn" hint={`${countOf("draining")} draining · ${countOf("disabled")} disabled`} />
-        <MetricCard label="Standby" value={countOf("standby")} icon={PowerOff} accent="info" hint="held for overflow" />
-      </section>
-
-      <section className="card">
-        <header className="card__head">
-          <span className="card__label">Register a provider account</span>
-          <CirclePlus size={16} aria-hidden className="card__icon" />
-        </header>
-        <div className="form">
-          <label className="field">
-            <span className="muted small">display name</span>
-            <input value={form.display_name} onChange={(event) => setForm({ ...form, display_name: event.target.value })} placeholder="Compute Pool E" />
-          </label>
-          <label className="field">
-            <span className="muted small">modal workspace</span>
-            <input value={form.workspace_id} onChange={(event) => setForm({ ...form, workspace_id: event.target.value })} placeholder="sean-pool-e" spellCheck={false} />
-          </label>
-          <label className="field">
-            <span className="muted small">region</span>
-            <input value={form.region} onChange={(event) => setForm({ ...form, region: event.target.value })} placeholder="us-east" spellCheck={false} />
-          </label>
-          <label className="field">
-            <span className="muted small">credential reference</span>
-            <input value={form.credential_reference} onChange={(event) => setForm({ ...form, credential_reference: event.target.value })} spellCheck={false} />
-            <span className="muted small">a reference such as env:MODAL_TOKEN_ID or vault://sean/modal/e — never the token itself</span>
-          </label>
-          <label className="field">
-            <span className="muted small">gpu classes</span>
-            <input value={form.allowed_gpu_classes} onChange={(event) => setForm({ ...form, allowed_gpu_classes: event.target.value })} spellCheck={false} />
-            <span className="muted small">{GPU_CLASSES.join(" · ")}</span>
-          </label>
-          <label className="field">
-            <span className="muted small">max gpus</span>
-            <input value={form.max_gpu_count} onChange={(event) => setForm({ ...form, max_gpu_count: event.target.value })} inputMode="numeric" />
-          </label>
-          <label className="field">
-            <span className="muted small">priority</span>
-            <input value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })} inputMode="numeric" />
-          </label>
-          <label className="field">
-            <span className="muted small">allocated budget</span>
-            <input value={form.budget} onChange={(event) => setForm({ ...form, budget: event.target.value })} inputMode="decimal" />
-          </label>
-          <div className="field field--action">
-            <button type="button" className="btn btn--primary" onClick={() => void register()}>
-              register
-            </button>
-          </div>
-        </div>
-        <AnimatePresence>
-          {message ? (
-            <motion.p
-              className={`alert ${message.kind === "ok" ? "alert--ok" : ""}`}
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-            >
-              {message.text}
-            </motion.p>
-          ) : null}
-        </AnimatePresence>
-      </section>
-
-      <section className="card">
-        <header className="card__head">
-          <span className="card__label">Add a Modal account</span>
-          <div className="row row--tight">
-            <button
-              type="button"
-              className={`btn btn--tiny${mode === "token" ? " btn--primary" : ""}`}
-              onClick={() => setMode("token")}
-            >
-              paste a token
-            </button>
-            <button
-              type="button"
-              className={`btn btn--tiny${mode === "login" ? " btn--primary" : ""}`}
-              onClick={() => setMode("login")}
-            >
-              log in with Modal
-            </button>
-          </div>
-        </header>
-
-        {mode === "token" ? (
-          <div className="form">
-            <label className="field">
-              <span className="muted small">account</span>
-              <select value={target || list.items[0]?.id || ""} onChange={(event) => setTarget(event.target.value)}>
-                {list.items.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.display_name} · {account.workspace_id}
-                  </option>
-                ))}
-              </select>
-              <span className="muted small">
-                the token is proved against Modal before anything is stored, and neither this page nor the control
-                plane keeps it
-              </span>
-            </label>
-            <label className="field">
-              <span className="muted small">token id</span>
-              <input
-                value={tokenId}
-                onChange={(event) => setTokenId(event.target.value)}
-                placeholder="ak-..."
-                spellCheck={false}
-                autoComplete="off"
-              />
-            </label>
-            <label className="field">
-              <span className="muted small">token secret</span>
-              <input
-                value={tokenSecret}
-                onChange={(event) => setTokenSecret(event.target.value)}
-                placeholder="as-..."
-                type="password"
-                spellCheck={false}
-                autoComplete="off"
-              />
-            </label>
-            <div className="field field--action">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={installing || !tokenId.trim() || !tokenSecret.trim()}
-                onClick={() => void installToken()}
+    <ContentLayout
+      header={
+        <PageHeader
+          title="Compute accounts"
+          subtitle="Register every Modal workspace here, then let the scheduler pick between them"
+          actions={
+            <SpaceBetween direction="horizontal" size="xs">
+              <StatusIndicator type={demo ? "warning" : "success"}>{demo ? "seeded data" : "live"}</StatusIndicator>
+              <Button
+                disabled={demo || checking}
+                onClick={() => void checkEveryAccount()}
               >
-                {installing ? "verifying" : "install token"}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="form">
-            <div className="field">
-              <span className="muted small">Modal login</span>
-              <button type="button" className="btn btn--primary" disabled={installing} onClick={() => void startLogin()}>
-                {installing ? "starting" : "start login"}
-              </button>
-              <span className="muted small">
-                opens Modal&apos;s own approval page; the token is created there and sent to the provider, never to this
-                browser
-              </span>
-            </div>
-            {login ? (
-              <div className="field">
-                <span className="muted small">flow {login.state}</span>
-                {login.state === "pending" ? (
-                  <>
-                    <p className="small">
-                      Open{" "}
-                      <a href={login.web_url} target="_blank" rel="noreferrer noopener">
-                        {login.web_url}
-                      </a>{" "}
-                      and confirm the code <strong className="mono">{login.code}</strong>
-                    </p>
-                    <p className="muted small">this page checks again every few seconds</p>
-                  </>
-                ) : (
-                  <p className="small">
-                    {login.state === "done"
-                      ? `registered as ${login.workspace ?? login.account_id}`
-                      : login.detail || `the flow ended ${login.state}`}
-                  </p>
-                )}
-              </div>
-            ) : null}
-          </div>
-        )}
-      </section>
+                {checking ? "checking" : "check all"}
+              </Button>
+            </SpaceBetween>
+          }
+        />
+      }
+    >
+      <SpaceBetween size="l">
+        {outOfCluster.length > 0 ? (
+          <Alert type="error" header="Accounts out of the cluster">
+            {outOfCluster.map((account) => account.display_name).join(", ")}. The scheduler no longer places work
+            there. Check them to bring one back.
+          </Alert>
+        ) : null}
 
-      <section className="card card--table">
-        <header className="card__head">
-          <span className="card__label">Accounts</span>
-          {demo ? <span className="muted small">the control plane did not answer, so this is seeded data</span> : null}
-        </header>
-        {list.items.length === 0 ? (
-          <EmptyState title="No accounts registered" hint="Register the first Modal workspace above, or with the control plane's /admin/accounts page." />
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Account</th>
-                <th scope="col">State</th>
-                <th scope="col">Health</th>
-                <th scope="col">GPUs</th>
-                <th scope="col">Credential</th>
-                <th scope="col">Budget</th>
-                <th scope="col">Updated</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.items.map((account, index) => {
-                const measured = health[account.id];
-                return (
-                <motion.tr
-                  key={account.id}
-                  className="table__row"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.03 }}
-                >
-                  <td>
-                    <p className="table__title">{account.display_name}</p>
-                    <p className="muted small mono">
-                      {account.workspace_id}
-                      {account.region ? ` · ${account.region}` : ""} · gen {account.generation}
-                    </p>
-                  </td>
-                  <td><span className={`pill ${tone(account.state)}`}>{account.state}</span></td>
-                  <td>
-                    {measured ? (
-                      <span className={`pill ${measured.healthy ? "pill--ok" : "pill--bad"}`} title={measured.detail}>
-                        {measured.healthy ? "answered" : "failing"}
-                      </span>
-                    ) : (
-                      <span className="pill pill--muted" title="not asked since this page loaded">
-                        not checked
-                      </span>
-                    )}
-                  </td>
-                  <td className="mono small">{account.allowed_gpu_classes.join(", ") || "—"} · max {account.max_gpu_count}</td>
-                  <td className="mono small muted">{account.credential_reference}</td>
-                  <td className="mono small">{money(account.allocated_budget_minor)} {account.currency}</td>
-                  <td className="muted small">{relative(account.updated_at)}</td>
-                  <td>
-                    <div className="row row--tight">
-                      {ADMIN_STATES.filter((state) => state !== account.state).map((state) => (
-                        <button
-                          key={state}
-                          type="button"
-                          className="btn btn--tiny"
-                          disabled={demo || pending === account.id}
-                          onClick={() => void setState(account, state)}
-                        >
-                          {state}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="btn btn--tiny"
-                        disabled={demo || pending === account.id}
-                        onClick={() => void check(account)}
-                        title="Ask the provider whether this account still works"
+        {message ? (
+          <Alert
+            type={message.kind === "ok" ? "success" : "error"}
+            dismissible
+            onDismiss={() => setMessage(null)}
+          >
+            {message.text}
+          </Alert>
+        ) : null}
+
+        <ColumnLayout columns={4} variant="text-grid">
+          <MetricCard label="Accounts" value={list.items.length} hint={`${countOf("active")} active`} />
+          <MetricCard label="Allocated on active" value={money(allocated)} hint="operator allocation" />
+          <MetricCard
+            label="Refusing work"
+            value={refusing}
+            hint={`${countOf("draining")} draining · ${countOf("disabled")} disabled`}
+          />
+          <MetricCard label="Standby" value={countOf("standby")} hint="held for overflow" />
+        </ColumnLayout>
+
+        <Container header={<Header variant="h2">Register a provider account</Header>}>
+          <Form
+            actions={
+              <Button variant="primary" onClick={() => void register()}>
+                register
+              </Button>
+            }
+          >
+            <ColumnLayout columns={3}>
+              <FormField label="display name">
+                <Input
+                  value={form.display_name}
+                  onChange={({ detail }) => setForm({ ...form, display_name: detail.value })}
+                  placeholder="Compute Pool E"
+                />
+              </FormField>
+              <FormField label="modal workspace">
+                <Input
+                  value={form.workspace_id}
+                  onChange={({ detail }) => setForm({ ...form, workspace_id: detail.value })}
+                  placeholder="sean-pool-e"
+                />
+              </FormField>
+              <FormField label="region">
+                <Input
+                  value={form.region}
+                  onChange={({ detail }) => setForm({ ...form, region: detail.value })}
+                  placeholder="us-east"
+                />
+              </FormField>
+              <FormField
+                label="credential reference"
+                constraintText="a reference such as env:MODAL_TOKEN_ID or vault://sean/modal/e — never the token itself"
+              >
+                <Input
+                  value={form.credential_reference}
+                  onChange={({ detail }) => setForm({ ...form, credential_reference: detail.value })}
+                />
+              </FormField>
+              <FormField label="gpu classes" constraintText={GPU_CLASSES.join(" · ")}>
+                <Input
+                  value={form.allowed_gpu_classes}
+                  onChange={({ detail }) => setForm({ ...form, allowed_gpu_classes: detail.value })}
+                />
+              </FormField>
+              <FormField label="max gpus">
+                <Input
+                  type="number"
+                  value={form.max_gpu_count}
+                  onChange={({ detail }) => setForm({ ...form, max_gpu_count: detail.value })}
+                />
+              </FormField>
+              <FormField label="priority">
+                <Input
+                  type="number"
+                  value={form.priority}
+                  onChange={({ detail }) => setForm({ ...form, priority: detail.value })}
+                />
+              </FormField>
+              <FormField label="allocated budget">
+                <Input
+                  value={form.budget}
+                  onChange={({ detail }) => setForm({ ...form, budget: detail.value })}
+                />
+              </FormField>
+            </ColumnLayout>
+          </Form>
+        </Container>
+
+        <Container header={<Header variant="h2">Add a Modal account</Header>}>
+          <Tabs
+            activeTabId={mode}
+            onChange={({ detail }) => setMode(detail.activeTabId as "token" | "login")}
+            tabs={[
+              {
+                id: "token",
+                label: "paste a token",
+                content: (
+                  <Form>
+                    <ColumnLayout columns={3}>
+                      <FormField
+                        label="account"
+                        constraintText="the token is proved against Modal before anything is stored, and neither this page nor the control plane keeps it"
                       >
-                        <Activity size={12} aria-hidden /> check
-                      </button>
-                    </div>
-                  </td>
-                </motion.tr>
+                        <Select
+                          selectedOption={
+                            targetOption
+                              ? { label: `${targetOption.display_name} · ${targetOption.workspace_id}`, value: targetOption.id }
+                              : null
+                          }
+                          onChange={({ detail }) => setTarget(detail.selectedOption.value ?? "")}
+                          options={list.items.map((account) => ({
+                            label: `${account.display_name} · ${account.workspace_id}`,
+                            value: account.id,
+                          }))}
+                          placeholder="choose an account"
+                        />
+                      </FormField>
+                      <FormField label="token id">
+                        <Input
+                          value={tokenId}
+                          onChange={({ detail }) => setTokenId(detail.value)}
+                          placeholder="ak-..."
+                          type="text"
+                          autoComplete={false}
+                        />
+                      </FormField>
+                      <FormField label="token secret">
+                        <Input
+                          value={tokenSecret}
+                          onChange={({ detail }) => setTokenSecret(detail.value)}
+                          placeholder="as-..."
+                          type="password"
+                          autoComplete={false}
+                        />
+                      </FormField>
+                    </ColumnLayout>
+                    <Box margin={{ top: "m" }}>
+                      <Button
+                        variant="primary"
+                        disabled={installing || !tokenId.trim() || !tokenSecret.trim()}
+                        onClick={() => void installToken()}
+                      >
+                        {installing ? "verifying" : "install token"}
+                      </Button>
+                    </Box>
+                  </Form>
+                ),
+              },
+              {
+                id: "login",
+                label: "log in with Modal",
+                content: (
+                  <SpaceBetween size="m">
+                    <Box color="text-body-secondary">
+                      opens Modal&apos;s own approval page; the token is created there and sent to the provider, never to
+                      this browser
+                    </Box>
+                    <Box>
+                      <Button variant="primary" disabled={installing} onClick={() => void startLogin()}>
+                        {installing ? "starting" : "start login"}
+                      </Button>
+                    </Box>
+                    {login ? (
+                      <Box>
+                        <Box variant="awsui-key-label">flow {login.state}</Box>
+                        {login.state === "pending" ? (
+                          <>
+                            <Box>
+                              Open <Link href={login.web_url} external>
+                                {login.web_url}
+                              </Link>{" "}
+                              and confirm the code{" "}
+                              <Box variant="code" display="inline">
+                                {login.code}
+                              </Box>
+                            </Box>
+                            <Box color="text-body-secondary" fontSize="body-s">
+                              this page checks again every few seconds
+                            </Box>
+                          </>
+                        ) : (
+                          <Box>
+                            {login.state === "done"
+                              ? `registered as ${login.workspace ?? login.account_id}`
+                              : login.detail || `the flow ended ${login.state}`}
+                          </Box>
+                        )}
+                      </Box>
+                    ) : null}
+                  </SpaceBetween>
+                ),
+              },
+            ]}
+          />
+        </Container>
+
+        <Table
+          trackBy="id"
+          items={list.items}
+          stripedRows
+          header={
+            <Header
+              variant="h2"
+              counter={`(${list.items.length})`}
+              description={demo ? "the control plane did not answer, so this is seeded data" : undefined}
+            >
+              Accounts
+            </Header>
+          }
+          columnDefinitions={[
+            {
+              id: "account",
+              header: "Account",
+              cell: (account: ProviderAccount) => (
+                <Box>
+                  <Box variant="strong">{account.display_name}</Box>
+                  <Box color="text-body-secondary" fontSize="body-s" className="sean-mono">
+                    {account.workspace_id}
+                    {account.region ? ` · ${account.region}` : ""} · gen {account.generation}
+                  </Box>
+                </Box>
+              ),
+            },
+            {
+              id: "state",
+              header: "State",
+              cell: (account: ProviderAccount) => (
+                <StatusIndicator type={tone(account.state)}>{account.state}</StatusIndicator>
+              ),
+            },
+            {
+              id: "health",
+              header: "Health",
+              cell: (account: ProviderAccount) => {
+                const measured = health[account.id];
+                if (!measured) {
+                  return (
+                    <Box color="text-body-secondary" fontSize="body-s">
+                      not checked
+                    </Box>
+                  );
+                }
+                return (
+                  <StatusIndicator type={measured.healthy ? "success" : "error"}>
+                    {measured.healthy ? "answered" : "failing"}
+                  </StatusIndicator>
                 );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </>
+              },
+            },
+            {
+              id: "gpus",
+              header: "GPUs",
+              cell: (account: ProviderAccount) => (
+                <span className="sean-mono">
+                  {account.allowed_gpu_classes.join(", ") || "—"} · max {account.max_gpu_count}
+                </span>
+              ),
+            },
+            {
+              id: "credential",
+              header: "Credential",
+              cell: (account: ProviderAccount) => (
+                <span className="sean-mono">
+                  <Box color="text-body-secondary" display="inline" fontSize="body-s">
+                    {account.credential_reference}
+                  </Box>
+                </span>
+              ),
+            },
+            {
+              id: "budget",
+              header: "Budget",
+              cell: (account: ProviderAccount) => (
+                <span className="sean-mono">
+                  {money(account.allocated_budget_minor)} {account.currency}
+                </span>
+              ),
+            },
+            {
+              id: "updated",
+              header: "Updated",
+              cell: (account: ProviderAccount) => (
+                <Box color="text-body-secondary" fontSize="body-s">
+                  {relative(account.updated_at)}
+                </Box>
+              ),
+            },
+            {
+              id: "actions",
+              header: "Actions",
+              cell: (account: ProviderAccount) => (
+                <SpaceBetween direction="horizontal" size="xs">
+                  {ADMIN_STATES.filter((state) => state !== account.state).map((state) => (
+                    <Button
+                      key={state}
+                      variant="inline-link"
+                      disabled={demo || pending === account.id}
+                      onClick={() => void setState(account, state)}
+                    >
+                      {state}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="inline-link"
+                    disabled={demo || pending === account.id}
+                    onClick={() => void check(account)}
+                  >
+                    check
+                  </Button>
+                </SpaceBetween>
+              ),
+            },
+          ]}
+          empty={
+            <EmptyState
+              title="No accounts registered"
+              hint="Register the first Modal workspace above, or with the control plane's /admin/accounts page."
+            />
+          }
+        />
+      </SpaceBetween>
+    </ContentLayout>
   );
 }

@@ -33,9 +33,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ["react", "react-dom"],
-          motion: ["motion/react"],
-          charts: ["recharts"],
-          editor: ["codemirror", "@codemirror/state", "@codemirror/view", "@codemirror/lang-python", "@codemirror/theme-one-dark"],
+          cloudscape: ["@cloudscape-design/components", "@cloudscape-design/global-styles"],
+          editor: ["codemirror", "@codemirror/state", "@codemirror/view", "@codemirror/lang-python"],
         },
       },
     },

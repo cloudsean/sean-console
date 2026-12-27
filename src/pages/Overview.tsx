@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, Cpu, Gauge, Layers } from "lucide-react";
+import BarChart from "@cloudscape-design/components/bar-chart";
+import Box from "@cloudscape-design/components/box";
+import ColumnLayout from "@cloudscape-design/components/column-layout";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import Header from "@cloudscape-design/components/header";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
+import Table from "@cloudscape-design/components/table";
 import type { Client } from "../api/client";
 import { demoJobs, demoLogs, demoSeries } from "../api/demo";
 import type { Job, JobState, LogEvent, MetricSeries } from "../api/types";
@@ -17,6 +23,7 @@ export function Overview({ client, onDemo }: { client: Client; onDemo: (source: 
   const [logs, setLogs] = useState<LogEvent[]>([]);
   const [series, setSeries] = useState<MetricSeries[]>([]);
   const [live, setLive] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,6 +51,7 @@ export function Overview({ client, onDemo }: { client: Client; onDemo: (source: 
         setSeries(demoSeries);
         onDemo("metrics");
       }
+      setLoading(false);
     });
     return () => {
       cancelled = true;
@@ -86,87 +94,120 @@ export function Overview({ client, onDemo }: { client: Client; onDemo: (source: 
   const gpus = jobs.filter((job) => (job.spec?.spec?.resources?.gpu?.count ?? 0) > 0 && ACTIVE_STATES.includes(job.state)).length;
 
   return (
-    <>
-      <PageHeader title="Cloud overview" subtitle="Jobs, their reconciliation lag, and the telemetry the workers report" />
-      <section className="metrics">
-        <MetricCard label="Jobs" value={jobs.length} icon={Activity} hint={`${active} active · ${terminal} terminal`} delay={0} />
-        <MetricCard label="Wants a GPU" value={gpus} icon={Cpu} accent="ok" hint="active and requesting one" delay={0.05} />
-        <MetricCard label="Awaiting reconcile" value={lagging} icon={Gauge} accent="warn" hint="generation ahead of observed" delay={0.1} />
-        <MetricCard label="Series" value={series.length} icon={Layers} accent="info" hint="reported metric series" delay={0.15} />
-      </section>
+    <ContentLayout header={<PageHeader title="Cloud overview" subtitle="Jobs, their reconciliation lag, and the telemetry the workers report" />}>
+      <SpaceBetween size="l">
+        <ColumnLayout columns={4} variant="text-grid">
+          <MetricCard label="Jobs" value={jobs.length} hint={`${active} active · ${terminal} terminal`} />
+          <MetricCard label="Wants a GPU" value={gpus} hint="active and requesting one" />
+          <MetricCard label="Awaiting reconcile" value={lagging} hint="generation ahead of observed" />
+          <MetricCard label="Series" value={series.length} hint="reported metric series" />
+        </ColumnLayout>
 
-      <div className="grid grid--two">
-        <motion.section className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-          <header className="card__head">
-            <span className="card__label">Jobs by state</span>
-            <span className="muted small">control plane truth</span>
-          </header>
-          {counts.length === 0 ? (
-            <EmptyState title="No jobs" hint="Submit one with `sean run job.yaml` and it appears here." />
-          ) : (
-            <div className="chart">
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={counts} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                  <CartesianGrid stroke="#1f2937" strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="state" tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} axisLine={false} interval={0} angle={-18} textAnchor="end" height={54} />
-                  <YAxis allowDecimals={false} tick={{ fill: "#64748b", fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    cursor={{ fill: "rgba(148,163,184,0.06)" }}
-                    contentStyle={{ background: "#0b1220", border: "1px solid #1f2937", borderRadius: 10, fontSize: 12 }}
-                    labelStyle={{ color: "#94a3b8" }}
-                  />
-                  <Bar dataKey="count" fill="#5eead4" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </motion.section>
+        <ColumnLayout columns={2}>
+          <Container header={<Header variant="h2" description="control plane truth">Jobs by state</Header>}>
+            <BarChart
+              series={[
+                {
+                  title: "Jobs",
+                  type: "bar",
+                  data: counts.map((entry): { x: string; y: number } => ({ x: entry.state, y: entry.count })),
+                },
+              ]}
+              xScaleType="categorical"
+              yScaleType="linear"
+              height={240}
+              hideLegend
+              hideFilter
+              ariaLabel="Jobs by state"
+              xTitle="state"
+              yTitle="jobs"
+              empty={<EmptyState title="No jobs" hint="Submit one with `sean run job.yaml` and it appears here." />}
+            />
+          </Container>
 
-        <motion.section className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <header className="card__head">
-            <span className="card__label">{watched ? `${watched.name} · live logs` : "Live logs"}</span>
-            <span className={`pill ${live ? "pill--ok" : "pill--muted"}`}>{live ? "streaming" : "idle"}</span>
-          </header>
-          {logs.length === 0 ? (
-            <EmptyState title="Nothing to stream" hint="The telemetry gateway streams a job's log lines here while it runs." />
-          ) : (
-            <EventList events={logs.slice(-14)} empty="Waiting for the first line" />
-          )}
-        </motion.section>
-      </div>
+          <Container
+            header={
+              <Header
+                variant="h2"
+                description={watched ? `${watched.name} · ${watched.id}` : "telemetry gateway"}
+                actions={
+                  <StatusIndicator type={live ? "success" : "stopped"}>{live ? "streaming" : "idle"}</StatusIndicator>
+                }
+              >
+                Live logs
+              </Header>
+            }
+          >
+            {logs.length === 0 ? (
+              <EmptyState
+                title="Nothing to stream"
+                hint="The telemetry gateway streams a job's log lines here while it runs."
+              />
+            ) : (
+              <EventList events={logs.slice(-14)} empty="Waiting for the first line" />
+            )}
+          </Container>
+        </ColumnLayout>
 
-      <section className="card">
-        <header className="card__head">
-          <span className="card__label">Telemetry series</span>
-          <span className="muted small">last reported value</span>
-        </header>
-        {series.length === 0 ? (
-          <EmptyState title="No series yet" hint="Workers publish metrics to the telemetry gateway, which lists them here." />
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Metric</th>
-                <th scope="col">Labels</th>
-                <th scope="col">Samples</th>
-                <th scope="col">Last value</th>
-                <th scope="col">At</th>
-              </tr>
-            </thead>
-            <tbody>
-              {series.slice(0, 12).map((item) => (
-                <tr key={`${item.name}-${item.key}`} className="table__row">
-                  <td className="mono small">{item.name}</td>
-                  <td className="mono small muted">{item.key}</td>
-                  <td className="mono small">{item.count}</td>
-                  <td className="mono small">{Number.isInteger(item.last_value) ? item.last_value : item.last_value.toFixed(3)}</td>
-                  <td className="muted small" title={relative(item.last_at)}>{clock(item.last_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </>
+        <Table
+          trackBy={(item: MetricSeries) => `${item.name}-${item.key}`}
+          items={series.slice(0, 12)}
+          loading={loading}
+          loadingText="Reading the metric series"
+          header={
+            <Header variant="h2" description="last reported value" counter={`(${series.length})`}>
+              Telemetry series
+            </Header>
+          }
+          columnDefinitions={[
+            {
+              id: "name",
+              header: "Metric",
+              cell: (item: MetricSeries) => <span className="sean-mono">{item.name}</span>,
+            },
+            {
+              id: "labels",
+              header: "Labels",
+              cell: (item: MetricSeries) => (
+                <span className="sean-mono">
+                  <Box color="text-body-secondary" display="inline" fontSize="body-s">
+                    {item.key}
+                  </Box>
+                </span>
+              ),
+            },
+            {
+              id: "samples",
+              header: "Samples",
+              cell: (item: MetricSeries) => <span className="sean-mono">{item.count}</span>,
+            },
+            {
+              id: "last",
+              header: "Last value",
+              cell: (item: MetricSeries) => (
+                <span className="sean-mono">
+                  {Number.isInteger(item.last_value) ? item.last_value : item.last_value.toFixed(3)}
+                </span>
+              ),
+            },
+            {
+              id: "at",
+              header: "At",
+              cell: (item: MetricSeries) => (
+                <Box color="text-body-secondary" fontSize="body-s">
+                  {clock(item.last_at)} · {relative(item.last_at)}
+                </Box>
+              ),
+            },
+          ]}
+          empty={
+            <EmptyState
+              title="No series yet"
+              hint="Workers publish metrics to the telemetry gateway, which lists them here."
+            />
+          }
+        />
+      </SpaceBetween>
+    </ContentLayout>
   );
 }

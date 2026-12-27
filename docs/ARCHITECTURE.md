@@ -73,13 +73,21 @@ user's code printed; the console shows text nodes and never `dangerouslySetInner
 so an output cannot reach the console's origin or its build-time token. Rich rendering
 would need an `<iframe sandbox>` and is deliberately not the default.
 
-**Motion is used for state change, not decoration.** `motion` drives the metric
-counters, the animated active-nav marker (`layoutId`), row entrance and the log list's
-`AnimatePresence`, so an arriving log line and a changing state are visibly different
-from a re-render. Charts are `recharts`; icons are `lucide-react`; nothing else is
-imported, and every page renders without a chart if the data is absent. The editor chunk
-is lazy-loaded and split by `manualChunks`, so CodeMirror costs nothing until the
-Notebooks page opens.
+**The interface is Cloudscape's, the console supplies the state.** Every page is
+composed from `@cloudscape-design/components` — `AppLayout` and `SideNavigation` for the
+chrome, `ContentLayout` and `Header` for a page, `Container`, `Table`, `Form`,
+`StatusIndicator`, `Alert`, `Flashbar`, `Tabs`, `CopyToClipboard` and `BarChart` for the
+content — and the visual refresh stylesheet is imported once in `src/main.tsx`.
+`src/styles.css` keeps only what Cloudscape does not ship in a consumable form: the three
+self-hosted families, the spacing scale, and the code block's surfaces. No rule targets a
+`.awsui-*` class, so a visual refresh is a dependency bump rather than a migration.
+
+The one surface Cloudscape has no component for is the notebook cell: CodeMirror is
+mounted inside a Cloudscape `Container` (with its border, radius and family from the token
+block), and cell output stays a `<pre>` of text. The editor chunk is lazy-loaded and split
+by `manualChunks`, so CodeMirror costs nothing until the Notebooks page opens, and
+Cloudscape itself is split into its own chunk. Every page renders without a chart when the
+data is absent; charts are Cloudscape's `BarChart`, icons are Cloudscape's `Icon`.
 
 ## What is deliberately absent
 

@@ -1,17 +1,28 @@
-import { motion } from "motion/react";
+import { useState } from "react";
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
-import { Activity, Boxes, CircleDot, Cpu, FlaskConical, LayoutDashboard, Server, ServerCog } from "lucide-react";
+import AppLayout from "@cloudscape-design/components/app-layout";
+import Box from "@cloudscape-design/components/box";
+import Flashbar from "@cloudscape-design/components/flashbar";
+import Header from "@cloudscape-design/components/header";
+import SideNavigation from "@cloudscape-design/components/side-navigation";
+import TopNavigation from "@cloudscape-design/components/top-navigation";
 
 export type PageId = "overview" | "jobs" | "notebooks" | "serving" | "accounts";
 
-const NAV: Array<{ id: PageId; label: string; icon: LucideIcon }> = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "jobs", label: "Training", icon: Activity },
-  { id: "notebooks", label: "Notebooks", icon: FlaskConical },
-  { id: "serving", label: "Serving", icon: Server },
-  { id: "accounts", label: "Accounts", icon: ServerCog },
+const NAV: Array<{ id: PageId; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "jobs", label: "Training" },
+  { id: "notebooks", label: "Notebooks" },
+  { id: "serving", label: "Serving" },
+  { id: "accounts", label: "Accounts" },
 ];
+
+const TOP_NAV_ID = "sean-top-navigation";
+
+function pageOf(href: string): PageId | null {
+  const raw = href.replace(/^#\/?/, "");
+  return NAV.some((item) => item.id === raw) ? (raw as PageId) : null;
+}
 
 export function Shell({
   page,
@@ -26,74 +37,97 @@ export function Shell({
   demo: string[];
   children: ReactNode;
 }) {
+  const [navOpen, setNavOpen] = useState(true);
+  const sources = demo.join(", ");
+
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <CircleDot size={18} className="brand__mark" aria-hidden />
-          <div>
-            <p className="brand__name">SEAN</p>
-            <p className="brand__sub">Autonomous cloud</p>
-          </div>
-        </div>
-        <nav className="nav" aria-label="Sections">
-          {NAV.map((item) => {
-            const active = item.id === page;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`nav__item ${active ? "nav__item--active" : ""}`}
-                onClick={() => onNavigate(item.id)}
-                aria-current={active ? "page" : undefined}
-              >
-                {active ? (
-                  <motion.span className="nav__glow" layoutId="nav-active" transition={{ type: "spring", stiffness: 380, damping: 32 }} />
-                ) : null}
-                <item.icon size={16} aria-hidden />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-        <footer className="sidebar__foot">
-          <p className="muted small">tenant</p>
-          <p className="mono small">{tenant || "not configured"}</p>
-          {demo.length > 0 ? (
-            <p className="pill pill--warn pill--tiny" title="These sections use seeded data because the service did not answer">
-              demo data: {demo.join(", ")}
-            </p>
-          ) : null}
-          <p className="muted small sidebar__brand-mark">
-            <Cpu size={12} aria-hidden /> sean-console
-          </p>
-        </footer>
-      </aside>
-      <main className="main">{children}</main>
-    </div>
+    <>
+      <TopNavigation
+        id={TOP_NAV_ID}
+        identity={{ href: "#/overview", title: "SEAN · autonomous cloud" }}
+        i18nStrings={{
+          overflowMenuTitleText: "All",
+          overflowMenuBackIconAriaLabel: "Back",
+          overflowMenuDismissIconAriaLabel: "Close menu",
+        }}
+        utilities={[
+          {
+            type: "menu-dropdown",
+            text: "tenant",
+            description: tenant || "not configured",
+            iconName: "user-profile",
+            disableUtilityCollapse: true,
+            items: [{ id: "tenant", text: tenant || "not configured", disabled: true }],
+          },
+        ]}
+      />
+      <AppLayout
+        headerSelector={`#${TOP_NAV_ID}`}
+        contentType="default"
+        navigationOpen={navOpen}
+        onNavigationChange={({ detail }) => setNavOpen(detail.open)}
+        navigation={
+          <SideNavigation
+            activeHref={`#/${page}`}
+            header={{ href: "#/overview", text: "sean-console" }}
+            items={[
+              { type: "link", href: "#/overview", text: "Overview" },
+              { type: "link", href: "#/jobs", text: "Training" },
+              { type: "link", href: "#/notebooks", text: "Notebooks" },
+              { type: "link", href: "#/serving", text: "Serving" },
+              { type: "link", href: "#/accounts", text: "Accounts" },
+            ]}
+            onFollow={(event) => {
+              event.preventDefault();
+              const next = pageOf(event.detail.href);
+              if (next) onNavigate(next);
+            }}
+          />
+        }
+        notifications={
+          demo.length > 0 ? (
+            <Flashbar
+              items={[
+                {
+                  type: "warning",
+                  content: `Seeded data is shown for ${sources} because the service did not answer, so these numbers are not live.`,
+                  dismissible: false,
+                  id: "demo-sources",
+                },
+              ]}
+            />
+          ) : null
+        }
+        content={children}
+        toolsHide
+      />
+    </>
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle: string;
+  actions?: ReactNode;
+}) {
   return (
-    <header className="page-head">
-      <div>
-        <motion.h1 initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
-          {title}
-        </motion.h1>
-        <p className="muted">{subtitle}</p>
-      </div>
-      {actions ? <div className="page-head__actions">{actions}</div> : null}
-    </header>
+    <Header variant="h1" description={subtitle} actions={actions}>
+      {title}
+    </Header>
   );
 }
 
-export function EmptyState({ title, hint, icon: Icon = Boxes }: { title: string; hint: string; icon?: LucideIcon }) {
+export function EmptyState({ title, hint }: { title: string; hint: string }) {
   return (
-    <motion.div className="empty" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}>
-      <Icon size={22} aria-hidden />
-      <p className="empty__title">{title}</p>
-      <p className="muted small">{hint}</p>
-    </motion.div>
+    <Box margin={{ vertical: "m" }} textAlign="center">
+      <Box variant="strong">{title}</Box>
+      <Box variant="p" color="text-body-secondary" fontSize="body-s">
+        {hint}
+      </Box>
+    </Box>
   );
 }

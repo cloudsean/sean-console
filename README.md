@@ -3,8 +3,8 @@
 User and admin UI for Sean Cloud: jobs, live logs, notebooks, and compute accounts.
 
 - **Owner:** `@cloudsean/notebook-frontend`
-- **Stack:** React 18 / TypeScript / Vite, CodeMirror 6 for the notebook editor,
-  `motion` for animation, `lucide-react` for icons, `recharts` for charts
+- **Stack:** React 18 / TypeScript / Vite, [Cloudscape Design System](https://cloudscape.design)
+  for every component, icon and chart, CodeMirror 6 for the notebook editor
 - **Status:** working console against the real control plane, telemetry gateway and
   notebook gateway. No mock service is compiled into the bundle.
 
@@ -92,13 +92,13 @@ sean-console/
 │   └── e2e_console.sh      real services end to end
 ├── src/
 │   ├── api/                typed client, wire types, seeded fallback data
-│   ├── components/         shell, metric cards, status pills, event list
+│   ├── components/         shell, metric cards, status indicators, event list
 │   ├── lib/                formatting, SSE reader with reconnect cursor
 │   ├── notebook/           document model (pure) and the session hook
 │   ├── pages/              overview, training, notebooks, accounts
-│   ├── App.tsx             hash router and page transitions
-│   ├── fonts.css           the three typefaces, served from public/fonts
-│   └── styles.css          dark design tokens
+│   ├── App.tsx             hash router and page selection
+│   ├── fonts.css           the self-hosted typefaces, served from public/fonts
+│   └── styles.css          the console's own tokens, and the two code surfaces
 └── tests/unit/             node:test suites
 ```
 
@@ -141,19 +141,25 @@ column treats them identically afterwards.
 
 ## Design system
 
-The console follows `docs/design.md`: its colours, typography, spacing, radii and
-component anatomy. `skills/design-system/SKILL.md` says how to apply it, and the tokens
-live in one block at the top of `src/styles.css` — nothing outside that block may name a
-colour, a radius or a font.
+The console is assembled from [Cloudscape](https://cloudscape.design): its visual refresh
+stylesheet is imported once in `src/main.tsx`, and every page is built from
+`AppLayout`, `ContentLayout`, `Container`, `Table`, `Form`, `StatusIndicator`, `Alert`,
+`Flashbar`, `Tabs` and `Button` rather than hand-rolled widgets. `docs/design.md` maps each
+need to its component and names the two surfaces Cloudscape has no component for — kernel
+output and the CodeMirror cell. `skills/design-system/SKILL.md` says how to apply it.
+
+The console still owns one token block, at the top of `src/styles.css`: the self-hosted
+families, the spacing scale, and the code block's surfaces. Nothing outside that block may
+name a colour, a radius or a font.
 
 `scripts/check_design.py` enforces it and runs as part of `scripts/check.py`:
 
 ```
 $ python3 scripts/check_design.py
-{"checks": 29, "failures": 0}
+{"checks": 36, "failures": 0}
 ```
 
-It refuses a raw colour outside the token block, a pixel radius, a font stack that is not
-a token, a missing hover/focus-visible/disabled state on the interactive primitives, and
-a token from the spec that the stylesheet does not define. A design system nobody can
-enforce is a document, not a system.
+It refuses a page that renders no Cloudscape component, an import of a library Cloudscape
+replaced (`lucide-react`, `recharts`, `motion`), a `.awsui-*` override, a raw colour or
+pixel radius outside the token block, and the global stylesheet missing from `main.tsx`.
+A design system nobody can enforce is a document, not a system.

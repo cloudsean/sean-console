@@ -50,24 +50,32 @@ checkouts and exits `0` with `SKIP` when they are missing. CI runs the checks in
 
 ## Design system
 
-`docs/design.md` is the source of truth for colour, type, spacing, radii and component
-anatomy; `skills/design-system/SKILL.md` is the rule for applying it. Load that skill
-before building or restyling any UI here.
+The console is a Cloudscape console. `docs/design.md` maps every need to the
+`@cloudscape-design/components` component that serves it and names what the console still
+owns; `skills/design-system/SKILL.md` is the rule for applying it. Read both before
+building or restyling any UI here.
 
-- Every colour, radius, font and spacing value comes from the tokens in
-  `src/styles.css` (`:root`). A raw `#hex`, `rgb()`, pixel radius or font stack outside
-  that block is a bug, and `scripts/check_design.py` fails the build on it.
-- Interactive primitives need hover, focus-visible and disabled states. A component with
-  only a default state is incomplete.
-- Status is never conveyed by colour alone: the pill carries a word.
-- `{colors.accent}` is for inline links only; primary actions use `{colors.primary}`.
-- Where the spec is silent, ask rather than invent. The one place it is silent today is a
-  warning colour: `--warn` maps to `{colors.on-surface-muted}` until someone decides.
-- The three families the spec names (Manrope, Inter, Source Code Pro) are self-hosted:
-  `src/fonts.css` declares them from `public/fonts/*.woff2`, and the token block names
-  them with a system fallback behind. A font CDN is refused by `scripts/check_design.py`,
-  and so is an `@font-face` whose file is missing. Vendored typefaces keep their
-  `OFL.txt`.
+- Compose pages from Cloudscape: `AppLayout`, `ContentLayout`, `Container`, `Header`,
+  `ColumnLayout`, `Table`, `Form`, `FormField`, `Input`, `Select`, `Checkbox`, `Button`,
+  `StatusIndicator`, `Alert`, `Flashbar`, `Tabs`, `CopyToClipboard`, `BarChart`, `Box`.
+  A hand-rolled widget is a bug the design check reports.
+- The visual refresh stylesheet is imported once, in `src/main.tsx`. Never restyle a
+  `.awsui-*` class: a visual refresh must be a dependency bump, not a migration.
+- `src/styles.css` owns one token block (`:root`): the self-hosted families, the spacing
+  scale, and the code block's surfaces. A raw `#hex`, `rgb()`, pixel radius or font stack
+  outside that block is a bug, and `scripts/check_design.py` fails the build on it.
+- `lucide-react`, `recharts`, `motion` and a bundled editor theme are refused: Cloudscape
+  supplies the icons, the chart, the motion and the light surface. The one exception is
+  CodeMirror in `src/components/CellEditor.tsx`, which Cloudscape has no component for.
+- Anything that displays data has four states: `loading`, `empty`, `Alert type="error"`,
+  and ready. A table with only the ready state is incomplete.
+- Status is never conveyed by colour alone: the `StatusIndicator` carries a word.
+- Where the spec is silent, ask rather than invent — and say so in the pull request rather
+  than reaching past a component's API.
+- Inter and Source Code Pro are self-hosted: `src/fonts.css` declares them from
+  `public/fonts/*.woff2`, and the token block names them with a system fallback behind. A
+  font CDN is refused by `scripts/check_design.py`, and so is an `@font-face` whose file
+  is missing. Vendored typefaces keep their `OFL.txt`.
 
 ## Working rules
 
