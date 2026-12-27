@@ -50,3 +50,27 @@ implementation phase and extend `.github/workflows/ci.yml`.
 - The integration test uses a fake provider and asserts on the recorded calls.
 - Any real-environment test is documented with the command that runs it and the
   budget it may consume.
+
+## What is checked today
+
+```bash
+npm ci
+npm run typecheck
+npm test
+python3 scripts/check.py
+```
+
+| Case | Test | Level |
+|---|---|---|
+| Large notebook render | `renders one window of a large notebook` | unit |
+| Window clamping | `clamps a window that starts past the end or asks for nothing` | unit |
+| Cell reorder | `moves a cell and keeps every id`, `moves a run of cells and keeps their order` | unit |
+| Reorder refuses an impossible move | `refuses a move the document cannot satisfy` | unit |
+| Reconnect | `a replay after a reconnect adds every output once` | unit |
+| Autosave conflict | `surfaces a conflict and rebases the next save onto the server revision` | unit |
+| Autosave coalescing | `coalesces edits that arrive while a save is running` | unit |
+| Unsafe HTML blocked | `drops a script and the code inside it`, `drops an iframe with its content`, `refuses a javascript url and keeps a plain link` | unit |
+| ipynb round trip | `round trips sources, outputs and cell order` | contract |
+
+No test opens a socket, and no fixture contains a credential. The sanitizer cases are
+the ones that must never regress: they render kernel output inside the console.

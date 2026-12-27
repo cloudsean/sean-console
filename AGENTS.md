@@ -31,13 +31,14 @@ python3 scripts/check.py
 Required files, line endings, trailing whitespace, credential-shaped strings and
 relative documentation links. CI runs exactly this, from `.github/workflows/ci.yml`.
 
-No language manifest exists yet, so there is no build or test command. The first
-implementation phase adds the manifest, the real commands below, and the matching
-jobs to the workflow.
+The package is TypeScript published as source: Node 22.18 strips the types, so there
+is no build step and no runtime dependency. Both jobs run in CI
+(`.github/workflows/ci.yml`) next to `scripts/check.py`.
 
-- Build: not available yet
-- Test: not available yet
-- Lint: not available yet
+- Install: `npm ci`
+- Build: none; `npm run typecheck` (`tsc --noEmit`, `src` only) is the equivalent gate
+- Test: `npm test` (`node --test 'tests/unit/*.test.ts'`)
+- Lint: conventions are enforced by `tsc --noEmit` under `strict` and by `scripts/check.py`
 
 ## Working rules
 

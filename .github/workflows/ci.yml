@@ -23,3 +23,18 @@ jobs:
           python-version: "3.12"
       - name: Hygiene, credentials and links
         run: python3 scripts/check.py
+
+  notebook:
+    name: Typecheck and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.18"
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test

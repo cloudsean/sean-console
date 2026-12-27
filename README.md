@@ -4,7 +4,10 @@ Reusable notebook editor and cell rendering package.
 
 - **Owner:** `@cloudsean/notebook-frontend`
 - **Stack:** React / TypeScript / CodeMirror 6
-- **Status:** frozen until its gate opens. Skeleton only. No behaviour is implemented in this repository yet.
+- **Status:** core implemented. The ipynb document model, windowed rendering, cell
+  reordering, revision autosave with conflict detection, gateway execution events and
+  output sanitising work and are covered by `node --test`; the React components that
+  mount them are not in this repository yet.
 
 ## Responsibilities
 
@@ -21,11 +24,15 @@ This repository implements only the scope above. It must not:
 
 ## Acceptance criteria
 
-- Large notebook render.
-- Cell reorder.
-- Reconnect.
-- Autosave conflict.
-- Unsafe HTML blocked.
+Every criterion maps to a named test.
+
+| Criterion | Test |
+|---|---|
+| Large notebook render | `renders one window of a large notebook` (5000 cells, 10 mounted) |
+| Cell reorder | `moves a cell and keeps every id`, `moves a run of cells and keeps their order` |
+| Reconnect | `a replay after a reconnect adds every output once` |
+| Autosave conflict | `surfaces a conflict and rebases the next save onto the server revision` |
+| Unsafe HTML blocked | `drops a script and the code inside it`, `refuses a javascript url and keeps a plain link`, `drops an iframe with its content` |
 
 ## Verification
 
@@ -80,6 +87,33 @@ are intentionally absent while this is a skeleton.
 
 ## Local setup
 
-Nothing to run yet: this repository has no build or test target until the first
-implementation phase lands a language manifest. When it does, the exact commands
-are recorded here and in `AGENTS.md`.
+```bash
+npm ci
+npm run typecheck   # tsc --noEmit, src only
+npm test            # node --test 'tests/unit/*.test.ts'
+python3 scripts/check.py
+```
+
+Node 22.18 or newer runs the TypeScript sources and tests directly, so the package
+has no runtime dependency and no build step: it is published as source.
+
+## How it works
+
+- `src/document.ts` owns the ipynb model. `parseNotebook` accepts nbformat 4, keeps the
+  cell ids of 4.5 documents and assigns stable ones for older files, so a reorder never
+  looks like a delete plus an insert. Sources are stored as one string and written back
+  as the line arrays Jupyter expects.
+- `src/render.ts` answers "which cells should be mounted" (`visibleCells`,
+  `windowForScroll` with overscan) and `measure` reports size facts without rendering.
+- `src/reorder.ts` moves one cell, a cell by id, or a run of cells, keeping every id.
+- `src/autosave.ts` keeps one write in flight and coalesces edits that arrive during it.
+  A refused write arrives as `SaveConflictError` carrying the server revision and
+  document; the session follows that revision so the retry is a rebase, not an
+  overwrite. `rebaseReport` says which cells differ.
+- `src/events.ts` folds gateway execution events into the document. Events are
+  idempotent by per-cell sequence, so replaying an overlapping range after a reconnect
+  adds each output once.
+- `src/output.ts` sanitises kernel HTML against an allowlist: unknown tags are dropped,
+  the content of `script`/`style`/`iframe`/`svg` goes with them, event handlers and
+  `style` attributes are removed, and `javascript:`/`vbscript:`/non-image `data:` URLs
+  are refused. Everything it blocks is reported, so the UI can say what it removed.
