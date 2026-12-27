@@ -198,7 +198,10 @@ textarea:focus {
 }
 
 .brand__mark {
-  color: var(--accent);
+  width: 32px;
+  height: auto;
+  flex: none;
+  display: block;
 }
 
 .brand__name {
