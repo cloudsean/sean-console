@@ -217,6 +217,16 @@ check "$(jq -e 'any(.events[]; .message == "e2e worker online")' <<<"$logs" >/de
 stream=$(curl -sS --max-time 2 "${tenant_header[@]}" "$CONSOLE/telemetry/v1/jobs/$job_id/logs/stream?since=0" || true)
 check "$(grep -q '^data: ' <<<"$stream" && echo 1 || echo 0)" "GET /telemetry/v1/jobs/{id}/logs/stream streams SSE" "$(head -c 200 <<<"$stream")"
 
+echo "== the console's log view reads the control plane"
+appended=$(curl -fsS -X POST "$CONSOLE/api/internal/v1/logs" "${tenant_header[@]}" \
+  -H 'Content-Type: application/json' \
+  -d '{"job_id":"'"$job_id"'","attempt_id":"att-e2e","fencing_epoch":1,"entries":[{"sequence":1,"level":"info","message":"console log view online"}]}')
+check "$(jq -e '.accepted == 1 or .count == 1 or .items != null' <<<"$appended" >/dev/null && echo 1 || echo 0)" "POST /api/internal/v1/logs accepts one entry" "$appended"
+control_logs=$(curl -fsS "${tenant_header[@]}" "$CONSOLE/api/v1/jobs/$job_id/logs")
+check "$(jq -e 'any(.items[]; .message == "console log view online")' <<<"$control_logs" >/dev/null && echo 1 || echo 0)" "GET /api/v1/jobs/{id}/logs replays it" "$control_logs"
+control_stream=$(curl -sS --max-time 2 "${tenant_header[@]}" "$CONSOLE/api/v1/jobs/$job_id/logs?follow=true" || true)
+check "$(grep -q '^data: ' <<<"$control_stream" && echo 1 || echo 0)" "GET /api/v1/jobs/{id}/logs?follow=true streams SSE" "$(head -c 200 <<<"$control_stream")"
+
 metrics=$(curl -fsS "${tenant_header[@]}" -X POST "$CONSOLE/telemetry/internal/v1/metrics" \
   -H 'Content-Type: application/json' \
   -d '{"tenant_id":"'"$TENANT"'","name":"sean_train_loss","value":0.62,"labels":{"job":"'"$job_id"'"}}')
