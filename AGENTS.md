@@ -63,9 +63,11 @@ before building or restyling any UI here.
 - `{colors.accent}` is for inline links only; primary actions use `{colors.primary}`.
 - Where the spec is silent, ask rather than invent. The one place it is silent today is a
   warning colour: `--warn` maps to `{colors.on-surface-muted}` until someone decides.
-- The three families (Manrope, Inter, Source Code Pro) are named in the tokens but not
-  self-hosted by this repository; serving them is a deployment step, and until then the
-  stacks fall back to the platform UI font.
+- The three families the spec names (Manrope, Inter, Source Code Pro) are self-hosted:
+  `src/fonts.css` declares them from `public/fonts/*.woff2`, and the token block names
+  them with a system fallback behind. A font CDN is refused by `scripts/check_design.py`,
+  and so is an `@font-face` whose file is missing. Vendored typefaces keep their
+  `OFL.txt`.
 
 ## Working rules
 

@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The console serves its own typefaces. Manrope, Inter and Source Code Pro are the
+  families `docs/design.md` names, and they were neither loaded nor defined — the tokens
+  pointed at each other, so every page rendered in a browser default. `src/fonts.css`
+  declares the latin subset of each variable font from `public/fonts` (with `OFL.txt`),
+  the token block names them over a system fallback, `index.html` preloads the body face,
+  and `scripts/check_design.py` fails on a font CDN or a missing file.
+- `scripts/check.py` no longer reads line endings in a file it cannot decode: a vendored
+  font is not a text file, and a CRLF-looking byte in a glyph table was reported as a
+  style failure.
 - Two ways to add a Modal account from the accounts page: **paste a token**, which the
   control plane forwards to the provider and forgets, and **log in with Modal**, which
   shows Modal's own approval URL and code and polls until it lands. The token never
