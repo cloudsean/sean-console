@@ -197,3 +197,63 @@ export interface NotebooksPage {
   items: StoredNotebook[];
   page: { has_more: boolean; next_cursor?: string };
 }
+
+/** One model answering on one port until its lease runs out. */
+export interface Serving {
+  id: string;
+  tenant_id: string;
+  name: string;
+  model: string;
+  /** What the caller asked for: `hf:org/name` or `alias://name`. */
+  source: string;
+  alias?: string;
+  revision?: string;
+  runtime: string;
+  quantization?: string;
+  gpu: string;
+  gpu_count: number;
+  image: string;
+  port: number;
+  sidecar: boolean;
+  sidecar_endpoint?: string;
+  state: "creating" | "running" | "stopped" | "failed";
+  /** The tunnel without its credential: the only address a page may show. */
+  endpoint?: string;
+  worker_ref?: string;
+  ttl: string;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ServingsPage {
+  items: Serving[];
+}
+
+/** The creation answer carries the URL with its token, once. */
+export interface ServingCreated {
+  serving: Serving;
+  url?: string;
+}
+
+export interface ServingLogs {
+  lines: string[] | null;
+  next_offset: number;
+  eof: boolean;
+}
+
+/** A name a deployment keeps while its weights change. */
+export interface ModelAlias {
+  name: string;
+  model: string;
+  revision?: string;
+  quantization?: string;
+  note?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AliasesPage {
+  items: ModelAlias[];
+  count: number;
+}

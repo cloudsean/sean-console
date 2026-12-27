@@ -18,6 +18,11 @@ import type {
   MetricsSnapshot,
   NotebookSession,
   NotebooksPage,
+  ModelAlias,
+  AliasesPage,
+  ServingCreated,
+  ServingLogs,
+  ServingsPage,
   ProviderAccount,
   StoredNotebook,
 } from "./types";
@@ -29,6 +34,19 @@ export interface ClientConfig {
   tenant: string;
   owner: string;
   token?: string;
+}
+
+/** What the console asks for: only the model is required. */
+export interface NewServingInput {
+  model: string;
+  name?: string;
+  runtime?: string;
+  quantization?: string;
+  revision?: string;
+  gpu?: string;
+  gpu_count?: number;
+  ttl?: string;
+  sidecar?: boolean;
 }
 
 export interface TrainNotebookOptions {
@@ -275,6 +293,65 @@ export class Client {
 
   closeNotebook(id: string): Promise<Result<StoredNotebook>> {
     return this.request<StoredNotebook>(this.config.controlBase, `/v1/notebooks/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  /**
+   * Serving: a model behind a tunnel with a lease. Only the model is required, because
+   * the control plane carries the runtime's image, port and launch arguments. The answer
+   * carries `url` once — it holds the provider's tunnel token, so it is never stored in
+   * component state longer than it takes to show it.
+   */
+  listServings(limit = 50): Promise<Result<ServingsPage>> {
+    return this.request<ServingsPage>(this.config.controlBase, `/v1/serve?limit=${limit}`);
+  }
+
+  createServing(input: NewServingInput): Promise<Result<ServingCreated>> {
+    return this.request<ServingCreated>(this.config.controlBase, "/v1/serve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  }
+
+  getServing(id: string): Promise<Result<ServingCreated>> {
+    return this.request<ServingCreated>(this.config.controlBase, `/v1/serve/${encodeURIComponent(id)}`);
+  }
+
+  /** Asks again for a tunnel that was lost, instead of starting a second GPU. */
+  servingURL(id: string): Promise<Result<ServingCreated>> {
+    return this.request<ServingCreated>(this.config.controlBase, `/v1/serve/${encodeURIComponent(id)}/url`);
+  }
+
+  servingLogs(id: string, after = 0, layer: "model" | "sidecar" = "model"): Promise<Result<ServingLogs>> {
+    const query = `?after=${after}${layer === "sidecar" ? "&layer=sidecar" : ""}`;
+    return this.request<ServingLogs>(
+      this.config.controlBase,
+      `/v1/serve/${encodeURIComponent(id)}/logs${query}`,
+    );
+  }
+
+  stopServing(id: string): Promise<Result<ServingCreated>> {
+    return this.request<ServingCreated>(this.config.controlBase, `/v1/serve/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  listAliases(): Promise<Result<AliasesPage>> {
+    return this.request<AliasesPage>(this.config.controlBase, "/v1/aliases");
+  }
+
+  putAlias(name: string, input: { model: string; revision?: string; quantization?: string; note?: string }): Promise<Result<ModelAlias>> {
+    return this.request<ModelAlias>(this.config.controlBase, `/v1/aliases/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteAlias(name: string): Promise<Result<{ deleted: string }>> {
+    return this.request<{ deleted: string }>(this.config.controlBase, `/v1/aliases/${encodeURIComponent(name)}`, {
       method: "DELETE",
     });
   }

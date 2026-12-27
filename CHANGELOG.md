@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A Serving page: start a model from the console (model or `alias://name`, runtime,
+  quantization, GPU count, lease, optional sidecar), see every serving with its state,
+  quantization, remaining lease and redacted endpoint, read the **model log** and the
+  **sidecar log** side by side, ask for the tunnel URL again instead of starting a second
+  GPU, and stop one. Aliases are defined and listed on the same page.
+- The URL that carries the tunnel token is shown once, in a notice that says so, and is
+  never put in component state that outlives the visit; the table only shows the redacted
+  endpoint.
+
 - The log view reads the control plane. `jobLogsPath` pointed at the telemetry gateway's
   `/logs/stream`, but a job's output belongs to the service that collects it from the
   provider — streaming a second copy from somewhere else is a copy that drifts. It is

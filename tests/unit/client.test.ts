@@ -272,3 +272,38 @@ test("beginLogin and loginState poll the same flow", async () => {
   assert.equal(polled.data?.login.state, "done");
   assert.equal(calls[1]?.url, "http://control.test/v1/admin/accounts/login?flow_id=flow-1");
 });
+
+test("createServing posts what the form chose and keeps the url out of the body", async () => {
+  stubFetch(
+    () =>
+      new Response(
+        JSON.stringify({
+          serving: { id: "srv-1", state: "running", model: "Qwen/Qwen2.5-0.5B-Instruct" },
+          url: "https://sb-1.tunnel.invalid:8000/?__modal_tunnel=tok",
+        }),
+        { status: 201 },
+      ),
+  );
+  const result = await client("tok").createServing({ model: "alias://qwen-prod", quantization: "fp8", sidecar: true });
+  assert.equal(result.ok, true);
+  assert.equal(calls[0]?.init?.method, "POST");
+  assert.equal(calls[0]?.url, "http://control.test/v1/serve");
+  const body = JSON.parse(String(calls[0]?.init?.body));
+  assert.deepEqual(body, { model: "alias://qwen-prod", quantization: "fp8", sidecar: true });
+  assert.equal(result.data?.url?.includes("__modal_tunnel="), true);
+});
+
+test("servingLogs asks for the layer the operator is looking at", async () => {
+  stubFetch(() => new Response(JSON.stringify({ lines: [], next_offset: 5, eof: false }), { status: 200 }));
+  const result = await client().servingLogs("srv-1", 12, "sidecar");
+  assert.equal(result.ok, true);
+  assert.equal(calls[0]?.url, "http://control.test/v1/serve/srv-1/logs?after=12&layer=sidecar");
+});
+
+test("putAlias is a PUT to the name, so defining one twice moves it", async () => {
+  stubFetch(() => new Response(JSON.stringify({ name: "qwen-prod", model: "org/model" }), { status: 200 }));
+  const result = await client("tok").putAlias("qwen-prod", { model: "org/model", quantization: "awq" });
+  assert.equal(result.ok, true);
+  assert.equal(calls[0]?.init?.method, "PUT");
+  assert.equal(calls[0]?.url, "http://control.test/v1/aliases/qwen-prod");
+});
