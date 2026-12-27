@@ -1,14 +1,15 @@
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Activity, Boxes, CircleDot, Cpu, FlaskConical, LayoutDashboard, ServerCog } from "lucide-react";
+import { Activity, Boxes, CircleDot, Cpu, FlaskConical, LayoutDashboard, Server, ServerCog } from "lucide-react";
 
-export type PageId = "overview" | "jobs" | "notebooks" | "accounts";
+export type PageId = "overview" | "jobs" | "notebooks" | "serving" | "accounts";
 
 const NAV: Array<{ id: PageId; label: string; icon: LucideIcon }> = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "jobs", label: "Training", icon: Activity },
   { id: "notebooks", label: "Notebooks", icon: FlaskConical },
+  { id: "serving", label: "Serving", icon: Server },
   { id: "accounts", label: "Accounts", icon: ServerCog },
 ];
 

@@ -15,6 +15,7 @@ User and admin UI for Sean Cloud: jobs, live logs, notebooks, and compute accoun
 | Overview | `GET /v1/jobs`, `GET /v1/metrics`, log SSE | Job states, reconcile lag, live log lines, metric series |
 | Training | `GET /v1/jobs`, log SSE per job | State, GPU request, attempt, fencing epoch, generation vs observed |
 | Notebooks | `POST /v1/notebooks/{id}/sessions`, `/execute`, `/interrupt`, `/restart`, `DELETE /v1/sessions/{id}`, event SSE, `POST /v1/notebooks/{id}/training` | A multi-cell editor with a live kernel: run one cell or all, interrupt, restart, close; the document is stored on the control plane as `.ipynb` with revision-checked saves and a browser copy as the offline fallback; **train** turns it into a detached job |
+| Serving | `GET/POST /v1/serve`, `GET/DELETE /v1/serve/{id}`, `GET /v1/serve/{id}/url`, `GET /v1/serve/{id}/logs`, `PUT/GET/DELETE /v1/aliases/{name}` | Start a Hugging Face model or an alias behind a tunnel, choose runtime, quantization, GPU and lease, watch it load in the model log or the sidecar log, take the URL again instead of paying for a second GPU, stop it |
 | Accounts | `GET/POST /v1/admin/accounts`, `PATCH /v1/admin/accounts/{id}` | Register Modal workspaces, drain/disable/enable, allow-lists, budgets |
 
 Every read is a real endpoint: the console owns no data of its own. When a service

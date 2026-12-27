@@ -4,13 +4,14 @@ import { createClient } from "./api/client";
 import { Shell, type PageId } from "./components/Shell";
 import { Accounts } from "./pages/Accounts";
 import { Jobs } from "./pages/Jobs";
+import { Serving } from "./pages/Serving";
 
 // The editor pulls in CodeMirror, which is most of the bundle; loading it only when the
 // Notebooks page opens keeps the first paint small.
 const Notebooks = lazy(() => import("./pages/Notebooks"));
 import { Overview } from "./pages/Overview";
 
-const PAGES: PageId[] = ["overview", "jobs", "notebooks", "accounts"];
+const PAGES: PageId[] = ["overview", "jobs", "notebooks", "serving", "accounts"];
 
 function pageFromHash(): PageId {
   const raw = window.location.hash.replace(/^#\/?/, "");
@@ -54,6 +55,7 @@ export function App() {
               <Notebooks client={client} />
             </Suspense>
           ) : null}
+          {page === "serving" ? <Serving client={client} /> : null}
           {page === "accounts" ? <Accounts client={client} onDemo={onDemo} /> : null}
         </motion.div>
       </AnimatePresence>
