@@ -1,0 +1,32 @@
+{
+  "name": "sean-notebook",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ipynb document model, autosave, execution events and output sanitising for the Sean notebook editor.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'tests/unit/*.test.ts' && npm run test:components",
+    "test:components": "npm run build && node --test 'dist/tests/components/*.test.js'",
+    "check": "python3 scripts/check.py"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}
