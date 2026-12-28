@@ -163,3 +163,15 @@ It refuses a page that renders no Cloudscape component, an import of a library C
 replaced (`lucide-react`, `recharts`, `motion`), a `.awsui-*` override, a raw colour or
 pixel radius outside the token block, and the global stylesheet missing from `main.tsx`.
 A design system nobody can enforce is a document, not a system.
+
+## Two packages, one repository
+
+`src/` is the console application: the Vite build, the nginx image, everything a user opens.
+`notebook/` is `sean-notebook`, the reusable editor and cell-rendering package
+(React / CodeMirror 6) that used to live in a repository of its own. They share a repository
+because they share a toolchain and an audience, and neither is deployed on its own.
+
+The console does not depend on `notebook/` yet: the editor in `src/` predates the package. The
+package builds on its own (`cd notebook && npm install && npm run build`) and is the thing to
+adopt when the editor moves out of the application. Nothing in the console's build touches it,
+so a broken package cannot break a deploy.
